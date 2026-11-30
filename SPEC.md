@@ -9,7 +9,7 @@
 Club events.
 
 ## Goals
-- A member signs in with a password or with Google, browses upcoming events and signs up for or cancels a place.
+- A visitor creates an account with an e-mail and password or with Google; a member signs in, browses upcoming events and signs up for or cancels a place.
 - An organizer creates and edits events for their club, sets a limit on places and sees who has signed up.
 - An event never has more sign-ups than places, even when two members sign up for the last place at the same time.
 
@@ -49,7 +49,7 @@ Club events.
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
 - Plain HTML, CSS and JavaScript, served by Express; the pages call the REST API with `fetch`.
-- Screens: sign in (`/login`); upcoming events list (`/events`); event details with sign up / cancel, and the sign-up list for organizers (`/events/:id`); new and edit event form with the "Suggest description" button (`/events/new`, `/events/:id/edit`).
+- Screens: sign in, with a link to create an account (`/login`); create an account with e-mail and password, or with Google (`/register`); upcoming events list (`/events`); event details with sign up / cancel, and the sign-up list for organizers (`/events/:id`); new and edit event form with the "Suggest description" button (`/events/new`, `/events/:id/edit`).
 - The UI is in English and works on a phone-width screen.
 - Every screen covers its loading, empty, error and loaded states.
 
@@ -70,6 +70,8 @@ Club events.
 - [AC-10] A member who first registered with a password and later signs in with Google using the same verified e-mail lands in the same account and sees their earlier sign-ups.
 - [AC-11] When two `curl` requests for the last free place of an event are sent together in one command, one gets `201` and the other gets `409`, and `sign_ups` holds one new row for that event.
 - [AC-12] With `GEMINI_API_KEY` empty, an organizer who presses "Suggest description" sees "No suggestion right now, please write the description yourself", the description field keeps its text, and no row in `events` changes.
+- [AC-18] A visitor who fills in `/register` with a new e-mail and a password lands on `/events`, and one new row appears in `users` with a bcrypt hash instead of the password; the same form with an e-mail that already exists shows "This e-mail already has an account", and no new row appears.
+- [AC-19] A visitor without an account who presses "Sign in with Google" and signs in at Google lands on `/events`, and one new row appears in `users` with their Google account id and no password.
 
 ### Slice 1: sign-in and the upcoming events list
 - [AC-13] A visitor who opens `/events` without signing in is redirected to `/login`.
@@ -88,5 +90,5 @@ Club events.
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
 - Passed: AC-13 (redirect to /login, and 401 for the API), AC-14 (wrong password message), AC-15 (only future events, read from the table; a deleted row disappears), AC-16 (Sign out ends the session).
 - Missed: no criterion said what happens on a second start, so the seed created a new club and duplicated the events every time; fixed with migration 002 (unique club name) and a seed that looks the club up by name.
-- Interpreted differently: the login answered 400 and showed raw server errors; changed by hand to 401, a generic message for server errors and a new session on sign-in. Opening `/` shows "Cannot GET /", because no criterion covers the root address.
-- Changed: added AC-17 about starting the app twice.
+- Interpreted differently: the login answered 400 and showed raw server errors; changed by hand to 401, a generic message for server errors and a new session on sign-in. Opening `/` showed "Cannot GET /", because no criterion covers the root address; `/` now redirects to `/events`.
+- Changed: added AC-17 about starting the app twice. Added account creation (the goal, the `/register` screen, AC-18 and AC-19), because AC-10 assumed a registration that the spec never described.

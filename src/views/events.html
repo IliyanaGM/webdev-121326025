@@ -145,16 +145,17 @@
     }
 
     document.getElementById('signOutBtn').addEventListener('click', async () => {
+      const errorContainer = document.getElementById('errorContainer');
+      errorContainer.innerHTML = '';
       try {
         const res = await fetch('/api/auth/logout', { method: 'POST' });
         if (res.ok) {
           window.location.href = '/login';
-        } else {
-          alert('Sign out failed');
+          return;
         }
+        errorContainer.innerHTML = '<div class="error-message">Could not sign out, please try again.</div>';
       } catch (err) {
-        console.error('Logout error:', err);
-        window.location.href = '/login';
+        errorContainer.innerHTML = '<div class="error-message">Could not sign out, please check your connection and try again.</div>';
       }
     });
 

@@ -8,7 +8,6 @@ import { runMigrations } from './data/migrate.js';
 import { runSeeds } from './data/seed.js';
 import authRoutes from './routes/authRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
-import { requireAuth } from './middleware/requireAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,6 +35,10 @@ app.use(
     }
   })
 );
+
+app.get('/', (req, res) => {
+  res.redirect('/events');
+});
 
 app.use(express.static(path.join(__dirname, '../public')));
 

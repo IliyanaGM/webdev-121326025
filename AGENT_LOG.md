@@ -68,3 +68,49 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Checkpoints: Read the files before they were written; signed in and saw three events without the past one; deleted a row in Neon and it disappeared from the screen; Sign out.
 - Went wrong: It tried to run checks/ex3.mjs (exercise 3, declined) and npm start inside the session (declined); eventService returned the free places twice (freePlaces and free_places).
 - Changed by hand: Removed free_places; added a redirect to /login on 401 in events.html.
+
+## 2026-11-30 · Exercise 3: questions on the slice 2 criteria
+- Goal: Find refusal cases my sign-up criteria did not cover.
+- Delegated: Only questions: it read SPEC.md and was told not to write or change the criteria.
+- Autonomy: Read files and answer in chat; no file changes, no commands.
+- Checkpoints: I answered each question myself and wrote the criteria by hand.
+- Went wrong: Nothing; question 1 (a full event) was already covered by AC-3 and AC-11.
+- Changed by hand: Added AC-25 (cancelling a sign-up that does not exist → 404) and AC-26 (cancelling after the event → 409); widened AC-20 (an id that is not a number → 404, not 500) and AC-23 (an organizer also gets 403 on someone else's sign-up).
+
+## 2026-11-30 · Exercise 3: sign up for an event and cancel it
+- Goal: The slice 2 feature from the database to the screen, with tests for every AC it fulfils.
+- Delegated: The plan, then one step at a time: migration, service with its rule test, endpoints with API tests, authorization, UI.
+- Autonomy: Alone only inside the one step I give it; it stops at the end of each step and waits. Every file change and every command needs my "Allow once", never "always". It must stop and ask before anything under "Always ask before" in AGENTS.md, and it never runs npm start or git.
+- Checkpoints: I review the written plan before any code; I read every file before allowing it; npm test with fail 0 and git diff --staged before every commit; the always-ask list.
+- Went wrong:
+- Changed by hand:
+
+### The plan (after review)
+Implements event sign-up and cancellation with tests first, named error classes, transaction locking (AC-11), app.js/server.js separation, NODE_ENV=test database isolation and --test-concurrency=1. Tests come first and must fail before the code exists; each step ends in a commit.
+
+1. **Database connection, migration and app/server split**
+   - Create: `migrations/003_not_null_sign_ups.sql`, `src/app.js`. Change: `src/server.js`, `src/data/db.js`.
+   - `db.js` uses TEST_DATABASE_URL only when NODE_ENV is "test"; otherwise DATABASE_URL.
+   - Migration 003 adds NOT NULL to `sign_ups.event_id` and `sign_ups.user_id`.
+   - `src/app.js` builds the Express app; `src/server.js` runs migrations and seed, then listens.
+2. **Service layer, rule tests and the CI PostgreSQL service**
+   - Create: `src/services/errors.js`, `src/data/signUpsRepository.js`, `test/helpers.js`, `test/eventService.test.js`. Change: `src/data/eventRepository.js`, `src/services/eventService.js`, `package.json`, `.github/workflows/ci.yml`.
+   - CI: a postgres:16 service in the test job.
+   - `npm test` sets NODE_ENV=test, runs `node --test --test-concurrency=1`, then the MCP check.
+   - A test helper runs the migrations and empties the tables before the tests.
+   - Service tests first for AC-2, AC-3, AC-4, AC-5, AC-11, AC-20 to AC-26; an id that is not a positive integer throws EventNotFound or SignUpNotFound (404), never 400.
+   - Error classes EventNotFound, EventInPast, EventFull, AlreadySignedUp, SignUpNotFound, NotOwner; `signUpForEvent` and `cancelSignUp` use a transaction with SELECT ... FOR UPDATE on the event for AC-11; `getUpcomingEvents()` returns my sign-up status and id per event.
+3. **API endpoints and route tests**
+   - Create: `test/api.test.js`. Change: `src/routes/eventRoutes.js`.
+   - API tests first, with the built-in fetch on a random port.
+   - POST /api/events/:id/sign-ups, DELETE /api/sign-ups/:id (204) and GET /api/events; named errors mapped to 401, 403, 404, 409, 201, 204, 200.
+4. **Authorization and ownership**
+   - Change: `test/api.test.js`, `src/services/eventService.js`.
+   - Tests for AC-23 (403 on someone else's sign-up) and AC-24 (401 without signing in); the NotOwner check lives in the service.
+5. **UI on /events**
+   - Change: `src/views/events.html`.
+   - Sign up or Cancel per event, from the sign-up status and id that GET /api/events returns.
+
+Dependencies added: none.
+
+Changed during review: sign_ups already existed, so migration 003 only adds NOT NULL instead of creating the table again; added AC-25 and AC-26, which the plan had left out; one named error class per rule instead of generic ones, and tests check the class; DELETE answers 204; GET /api/events returns my sign-up id per event so the UI can show Cancel; split app.js from server.js so the API tests can start the app; the test database is used only when NODE_ENV=test, because TEST_DATABASE_URL is always set in the codespace and npm start must not use it; test files run one at a time because they share one database; the CI PostgreSQL service moved to the first step that needs it; removed test files I had not asked for and the status code 400.

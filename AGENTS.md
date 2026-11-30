@@ -66,6 +66,8 @@ that talks to the database directly is a second, unguarded way into your data: n
 - adding, renaming or removing an MCP tool
 - changing a coverage threshold
 - sending user data to a third-party model
+- changing an acceptance criterion in `SPEC.md`
+- running any git command (commit, reset, clean, checkout, push)
 
 ## Never
 - commit secrets, passwords, API keys or an OAuth client secret

@@ -80,11 +80,45 @@ Club events.
 - [AC-16] After pressing "Sign out", opening `/events` again redirects to `/login`.
 - [AC-17] Starting the app twice leaves one row in `clubs` and the seeded events only once in `events`.
 
+### Slice 2: sign up for an event and cancel it
+- [AC-20] A member who sends `POST /api/events/:id/sign-ups` for an event id that does not exist or is not a number gets `404`, and no new row appears in `sign_ups`.
+- [AC-21] A member who tries to sign up for an event whose date has passed gets `409` with "This event has already taken place", and no new row appears in `sign_ups`.
+- [AC-22] A member who signs up for an event they are already signed up for gets `409` with "You are already signed up", and `sign_ups` still holds one row for them and that event.
+- [AC-23] A member or an organizer who sends `DELETE /api/sign-ups/:id` for another member's sign-up gets `403`, and that row stays in `sign_ups`.
+- [AC-24] A visitor who is not signed in and sends `POST /api/events/:id/sign-ups` or `DELETE /api/sign-ups/:id` gets `401`, and nothing changes in `sign_ups`.
+- [AC-25] A member who sends `DELETE /api/sign-ups/:id` for a sign-up id that does not exist gets `404`, and nothing changes in `sign_ups`.
+- [AC-26] A member who tries to cancel their sign-up for an event whose date has passed gets `409` with "This event has already taken place", and their row stays in `sign_ups`.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
 | AC-1 |  |
+| AC-2 |  |
+| AC-3 |  |
+| AC-4 |  |
+| AC-5 |  |
+| AC-6 |  |
+| AC-7 |  |
+| AC-8 |  |
+| AC-9 |  |
+| AC-10 |  |
+| AC-11 |  |
+| AC-12 |  |
+| AC-13 |  |
+| AC-14 |  |
+| AC-15 |  |
+| AC-16 |  |
+| AC-17 |  |
+| AC-18 |  |
+| AC-19 |  |
+| AC-20 |  |
+| AC-21 |  |
+| AC-22 |  |
+| AC-23 |  |
+| AC-24 |  |
+| AC-25 |  |
+| AC-26 |  |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

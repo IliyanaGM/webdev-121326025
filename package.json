@@ -5,7 +5,7 @@
   "main": "src/server.js",
   "type": "module",
   "scripts": {
-    "test": "node mcp-server/check.mjs -- npm run --silent mcp",
+    "test": "NODE_ENV=test node --test --test-concurrency=1 'test/**/*.test.js' && node mcp-server/check.mjs -- npm run --silent mcp",
     "mcp": "node mcp-server/server.js",
     "start": "node src/server.js",
     "migrate": "node src/data/runMigrate.js"

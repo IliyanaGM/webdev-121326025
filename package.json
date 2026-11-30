@@ -7,7 +7,8 @@
   "scripts": {
     "test": "node mcp-server/check.mjs -- npm run --silent mcp",
     "mcp": "node mcp-server/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "migrate": "node src/data/runMigrate.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -24,7 +25,7 @@
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/IliyanaGM/webdev-121326025/issues"
+    "url": "https://github.com/IliyanaGM/webdev-121326025.git"
   },
   "homepage": "https://github.com/IliyanaGM/webdev-121326025#readme"
 }

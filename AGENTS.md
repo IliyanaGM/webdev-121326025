@@ -10,6 +10,7 @@ See `SPEC.md` for goals, non-goals and acceptance criteria.
 ## Commands
 - Install: `npm install`
 - Run: `npm start` (serves http://localhost:3000; migrations and seed data run at start)
+- Migrate: `npm run migrate`
 - Test: `npm test` (for now it only runs the exercise 1 MCP server check)
 - MCP server: `npm run --silent mcp`
 

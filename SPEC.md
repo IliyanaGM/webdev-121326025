@@ -24,6 +24,7 @@ Club events.
 - Passwords are stored only as a bcrypt hash, never as readable text.
 - Secrets (database URL, session secret, API keys, OAuth client secret) live only in Codespaces secrets, never in a committed file.
 - Only an organizer of a club can create, edit or see the sign-up list of that club's events.
+- A user is an organizer of a club when the table `club_organizers` holds a row for that club and that user; the `role` column in `users` grants no rights on its own.
 
 ## The model feature
 - Model: Gemini 2.5 Flash, called from `src/services/describe.js` and nowhere else.
@@ -109,6 +110,14 @@ Where the code does not match the layers
 - [AC-28] A Google callback whose `state` does not match the one stored in the session is refused: the visitor lands on `/login` with "Sign-in with Google failed, please try again", and no row in `users` changes.
 - [AC-29] A Google sign-in whose e-mail is not verified by Google but already belongs to an account is refused: the visitor lands on `/login` with "Sign in with your password for this e-mail", no new row appears in `users`, and the existing account is not linked.
 
+### Slice 4: organizer creates and edits events, sees sign-ups
+- [AC-30] An organizer who sends `POST /api/events` or `PUT /api/events/:id` with an empty title or place, a date that is not in the future, or a number of places that is not a whole number of at least 1 gets `422`, and nothing changes in `events`.
+- [AC-31] A member, or an organizer of another club, who sends `PUT /api/events/:id` or `GET /api/events/:id/sign-ups` for a club's event, or `POST /api/events` for that club, gets `403`, and nothing changes in `events`.
+- [AC-32] An organizer who sends `PUT /api/events/:id` or `GET /api/events/:id/sign-ups` for an event id that does not exist or is not a number gets `404`.
+- [AC-33] An organizer who sets the places of an event below the number of members already signed up gets `409` with "More members are already signed up than that", and the `events` row keeps its old number of places.
+- [AC-34] An organizer who edits an event whose date has passed gets `409` with "This event has already taken place", and the `events` row does not change.
+- [AC-35] A visitor who is not signed in and sends `POST /api/events`, `PUT /api/events/:id` or `GET /api/events/:id/sign-ups` gets `401`, and nothing changes in `events`.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -142,6 +151,12 @@ Where the code does not match the layers
 | AC-27 | test/authService.test.js "AC-27: registerUser throws InvalidEmail…"; test/api.test.js "AC-27: POST /api/auth/register with invalid email or short password answers 422…" |
 | AC-28 | test/api.test.js "AC-28: Google callback with wrong state answers 302 to /login?error=state" |
 | AC-29 | test/authService.test.js "AC-29: signInWithGoogle with unverified email … throws UnverifiedEmailTaken…"; test/api.test.js "AC-29: Google callback with unverified email … redirects to /login?error=use_password" |
+| AC-30 |  |
+| AC-31 |  |
+| AC-32 |  |
+| AC-33 |  |
+| AC-34 |  |
+| AC-35 |  |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

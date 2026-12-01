@@ -226,3 +226,77 @@ test('AC-11: two sign-up requests from two users for the last place sent togethe
   const dbRes = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1', [event.id]);
   assert.strictEqual(dbRes.rows.length, 1);
 });
+
+test('AC-23: user B (member) or organizer trying to delete user A sign-up answers 403 NotOwner and row stays', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+
+  const userA = await createUser('usera@example.com', 'member', 'Password123!');
+  const cookieA = await signIn(baseUrl, 'usera@example.com', 'Password123!');
+
+  const userB = await createUser('userb@example.com', 'member', 'Password123!');
+  const cookieB = await signIn(baseUrl, 'userb@example.com', 'Password123!');
+
+  const organizer = await createUser('org@example.com', 'organizer', 'Password123!');
+  const cookieOrg = await signIn(baseUrl, 'org@example.com', 'Password123!');
+
+  const signUpRes = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    method: 'POST',
+    headers: { Cookie: cookieA }
+  });
+  const { signUp } = await signUpRes.json();
+
+  // Member B tries to delete A's sign up
+  const resB = await fetch(`${baseUrl}/api/sign-ups/${signUp.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookieB }
+  });
+  assert.strictEqual(resB.status, 403);
+  const dataB = await resB.json();
+  assert.strictEqual(dataB.error, 'NotOwner');
+
+  // Organizer tries to delete A's sign up
+  const resOrg = await fetch(`${baseUrl}/api/sign-ups/${signUp.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookieOrg }
+  });
+  assert.strictEqual(resOrg.status, 403);
+  const dataOrg = await resOrg.json();
+  assert.strictEqual(dataOrg.error, 'NotOwner');
+
+  const dbRes = await pool.query('SELECT * FROM sign_ups WHERE id = $1', [signUp.id]);
+  assert.strictEqual(dbRes.rows.length, 1);
+});
+
+test('AC-24: without any cookie, POST /api/events/:id/sign-ups gets 401 and DELETE /api/sign-ups/:id gets 401 and row stays', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+  const userA = await createUser('usera@example.com', 'member', 'Password123!');
+  const cookieA = await signIn(baseUrl, 'usera@example.com', 'Password123!');
+
+  const signUpRes = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    method: 'POST',
+    headers: { Cookie: cookieA }
+  });
+  const { signUp } = await signUpRes.json();
+
+  // POST without cookie
+  const postRes = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    method: 'POST'
+  });
+  assert.strictEqual(postRes.status, 401);
+
+  const dbRes1 = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1', [event.id]);
+  assert.strictEqual(dbRes1.rows.length, 1); // only userA's sign up
+
+  // DELETE without cookie
+  const deleteRes = await fetch(`${baseUrl}/api/sign-ups/${signUp.id}`, {
+    method: 'DELETE'
+  });
+  assert.strictEqual(deleteRes.status, 401);
+
+  const dbRes2 = await pool.query('SELECT * FROM sign_ups WHERE id = $1', [signUp.id]);
+  assert.strictEqual(dbRes2.rows.length, 1);
+});

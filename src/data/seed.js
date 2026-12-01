@@ -24,6 +24,13 @@ export async function runSeeds() {
       ON CONFLICT (email) DO NOTHING;
     `, [passwordHash]);
 
+    // Rights come only from club_organizers, never from users.role
+    await client.query(`
+      INSERT INTO club_organizers (club_id, user_id)
+      SELECT $1, id FROM users WHERE email = 'organizer@example.com'
+      ON CONFLICT (club_id, user_id) DO NOTHING;
+    `, [clubId]);
+
     // Seed events: 3 future events, 1 past event
     const now = new Date();
     const future1 = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);

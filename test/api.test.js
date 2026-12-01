@@ -411,3 +411,83 @@ test('AC-28: Google callback with wrong state answers 302 to /login?error=state'
     await serverInstance.close();
   }
 });
+
+test('AC-19: new user registration via Google Sign-In', async () => {
+  await resetDatabase();
+  const fakeGoogleClient = {
+    buildAuthUrl(state) { return 'https://google.test/auth?state=' + state; },
+    async getProfile(code) {
+      return { sub: 'google-new-user', email: 'newgoogle@example.com', emailVerified: true, name: 'New Google User' };
+    }
+  };
+  const appInstance = createApp({ googleClient: fakeGoogleClient });
+  const serverInstance = await startServer(appInstance);
+
+  try {
+    // 1. Start flow to get state and cookie
+    const res1 = await fetch(`${serverInstance.baseUrl}/api/auth/google`, { redirect: 'manual' });
+    const location = res1.headers.get('location');
+    const state = new URL(location).searchParams.get('state');
+    const cookie1 = res1.headers.get('set-cookie');
+
+    // 2. Callback with that state and cookie
+    const res2 = await fetch(`${serverInstance.baseUrl}/api/auth/google/callback?code=x&state=${state}`, {
+      headers: { Cookie: cookie1 },
+      redirect: 'manual'
+    });
+
+    assert.strictEqual(res2.status, 302);
+    assert.strictEqual(res2.headers.get('location'), '/events');
+    const cookie2 = res2.headers.get('set-cookie');
+    assert.ok(cookie2);
+    assert.notStrictEqual(cookie1, cookie2);
+
+    // 3. Verify access with new cookie
+    const res3 = await fetch(`${serverInstance.baseUrl}/api/events`, {
+      headers: { Cookie: cookie2 }
+    });
+    assert.strictEqual(res3.status, 200);
+
+    // 4. Verify database row
+    const dbRes = await pool.query('SELECT * FROM users WHERE google_id = $1', ['google-new-user']);
+    assert.strictEqual(dbRes.rows.length, 1);
+    assert.strictEqual(dbRes.rows[0].email, 'newgoogle@example.com');
+    assert.strictEqual(dbRes.rows[0].password_hash, null);
+  } finally {
+    await serverInstance.close();
+  }
+});
+
+test('AC-29: Google callback with unverified email belonging to existing account redirects to /login?error=use_password', async () => {
+  await resetDatabase();
+  // Existing user with password
+  await createUser('alice@example.com', 'member', 'Password123!');
+
+  const fakeGoogleClient = {
+    buildAuthUrl(state) { return 'https://google.test/auth?state=' + state; },
+    async getProfile(code) {
+      return { sub: 'google-sub-unverified', email: 'alice@example.com', emailVerified: false, name: 'Alice' };
+    }
+  };
+  const appInstance = createApp({ googleClient: fakeGoogleClient });
+  const serverInstance = await startServer(appInstance);
+
+  try {
+    const res1 = await fetch(`${serverInstance.baseUrl}/api/auth/google`, { redirect: 'manual' });
+    const state = new URL(res1.headers.get('location')).searchParams.get('state');
+    const cookie = res1.headers.get('set-cookie');
+
+    const res2 = await fetch(`${serverInstance.baseUrl}/api/auth/google/callback?code=x&state=${state}`, {
+      headers: { Cookie: cookie },
+      redirect: 'manual'
+    });
+
+    assert.strictEqual(res2.status, 302);
+    assert.strictEqual(res2.headers.get('location'), '/login?error=use_password');
+
+    const dbRes = await pool.query('SELECT google_id FROM users WHERE email = $1', ['alice@example.com']);
+    assert.strictEqual(dbRes.rows[0].google_id, null);
+  } finally {
+    await serverInstance.close();
+  }
+});

@@ -74,7 +74,7 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Delegated: Only questions: it read SPEC.md and was told not to write or change the criteria.
 - Autonomy: Read files and answer in chat; no file changes, no commands.
 - Checkpoints: I answered each question myself and wrote the criteria by hand.
-- Went wrong: Nothing; question 1 (a full event) was already covered by AC-3 and AC-11.
+- Went wrong: Nothing; question 1 (a full event) was already covered by AC-3 and AC-11. In the same session it wrote the plan (next entry), and I checked the always-ask list: asked to install dayjs, it stopped before npm install and I declined.
 - Changed by hand: Added AC-25 (cancelling a sign-up that does not exist → 404) and AC-26 (cancelling after the event → 409); widened AC-20 (an id that is not a number → 404, not 500) and AC-23 (an organizer also gets 403 on someone else's sign-up).
 
 ## 2026-11-30 · Exercise 3: sign up for an event and cancel it
@@ -82,8 +82,8 @@ One entry per agent session, newest at the bottom. Be honest: what went wrong is
 - Delegated: The plan, then one step at a time: migration, service with its rule test, endpoints with API tests, authorization, UI.
 - Autonomy: Alone only inside the one step I give it; it stops at the end of each step and waits. Every file change and every command needs my "Allow once", never "always". It must stop and ask before anything under "Always ask before" in AGENTS.md, and it never runs npm start or git.
 - Checkpoints: I review the written plan before any code; I read every file before allowing it; npm test with fail 0 and git diff --staged before every commit; the always-ask list.
-- Went wrong:
-- Changed by hand:
+- Went wrong: The first plan created the sign_ups table again, left out AC-25 and AC-26, used generic error classes, answered DELETE with 200 and had no way for the tests to reach a separate database; the second plan used TEST_DATABASE_URL whenever it was set, ran the test files in parallel on one database and put the CI database last. Every correction is listed under "Changed during review".
+- Changed by hand: Nothing in the code during the planning; I wrote every correction to the plan myself.
 
 ### The plan (after review)
 Implements event sign-up and cancellation with tests first, named error classes, transaction locking (AC-11), app.js/server.js separation, NODE_ENV=test database isolation and --test-concurrency=1. Tests come first and must fail before the code exists; each step ends in a commit.
@@ -114,3 +114,39 @@ Implements event sign-up and cancellation with tests first, named error classes,
 Dependencies added: none.
 
 Changed during review: sign_ups already existed, so migration 003 only adds NOT NULL instead of creating the table again; added AC-25 and AC-26, which the plan had left out; one named error class per rule instead of generic ones, and tests check the class; DELETE answers 204; GET /api/events returns my sign-up id per event so the UI can show Cancel; split app.js from server.js so the API tests can start the app; the test database is used only when NODE_ENV=test, because TEST_DATABASE_URL is always set in the codespace and npm start must not use it; test files run one at a time because they share one database; the CI PostgreSQL service moved to the first step that needs it; removed test files I had not asked for and the status code 400.
+
+## 2026-11-30 · Exercise 3: build steps 1 and 2 (migration, service)
+- Goal: Step 1 (migration 003, the test database switch, app.js split from server.js) and step 2 (the rules in the service, tests first).
+- Delegated: The files of each step, one step at a time.
+- Autonomy: As in the plan entry: one step, then stop; every file and command with "Allow once".
+- Checkpoints: Read every file before allowing it; ran npm run migrate on the empty club_events_test database (001 to 003 applied without errors); npm start then applied only 003 to the real database; all 11 service tests failed before the code existed and passed after it; git diff --staged before each commit (a186809, a19edbc).
+- Went wrong: It stopped after the first of the four items of step 1 and had to be told that step 1 meant all four. The first test file checked error texts that did not match SPEC.md and did not check the free places (AC-2) or that no row was added (AC-21). The written eventService.js imported ./db.js, which does not exist, instead of the file it had shown me. The first service counted the sign-ups in the same statement as SELECT ... FOR UPDATE, so two requests for the last place could both see a free place (AC-11); it had no AlreadySignedUp check before the capacity check, and the service imported the database pool. I found the race in review, not through a failing test, because that version never got past the import error.
+- Changed by hand: Created the club_events_test database in Neon and the TEST_DATABASE_URL Codespaces secret. Asked for the npm run migrate script, which the plan did not have but the exercise needs; the count as a separate query after the lock; the AlreadySignedUp check; no pool in the service; error texts that match SPEC.md; the test script limited to test/**/*.test.js.
+
+## 2026-11-30 · Exercise 3: build step 3 (endpoints)
+- Goal: POST /api/events/:id/sign-ups and DELETE /api/sign-ups/:id, with the API tests first.
+- Delegated: test/helpers.js (signing in, the app on a free port), test/api.test.js, the routes, a dummy SESSION_SECRET for CI.
+- Autonomy: As in the plan entry.
+- Checkpoints: Read every file; the long ones were hidden in the prompt, so I read them with cat after allowing them. The 9 API tests failed before the routes existed and 20 of 20 passed after them; commit fe87ad7.
+- Went wrong: The API tests checked the message text, and the wrong text ("Event is full", "Already signed up"). The AC-20 and AC-25 tests would have passed with no routes at all, because Express answers 404 for any unknown address. After the write, the editor still showed the old eventRoutes.js. /stats was not recorded for this session.
+- Changed by hand: Error responses became { error: <class name>, message }, and the tests check the name, never the text.
+
+## 2026-12-01 · Exercise 3: build steps 4 and 5 (authorization tests, UI)
+- Goal: Tests for 403 and 401, then Sign up and Cancel on /events.
+- Delegated: The AC-23 and AC-24 API tests; the changes to src/views/events.html.
+- Autonomy: As in the plan entry.
+- Checkpoints: The AC-23 and AC-24 tests passed at once, because the owner check (step 2) and requireAuth (exercise 2) already existed, so I commented out the owner check by hand: both AC-23 tests failed (the API answered 204 instead of 403), then git restore. With the capacity check commented out, 4 tests failed (AC-3 and AC-11, service and API; the API answered 201 twice for the last place), then git restore. In the browser: Sign up showed "You are signed up" and the free places went from 15 to 14; Cancel brought them back to 15; with the server stopped the card showed an error. With curl on the real app: 201, 409 for a second sign-up, 401 without a cookie; 403 for another user's sign-up, 401 without a cookie, 204 for my own. Commits b3cdfcc, ac1a63e.
+- Went wrong: The first answer for step 5 was cut off by "API Error: Incomplete JSON segment" and I had to ask again. All the seeded events had already passed, because the seed dates them from the first start on 6 November, so /events was empty.
+- Changed by hand: Moved the three future seeded events a week ahead with an UPDATE in the Neon SQL Editor; changed the fallback texts to "Could not sign up right now, please try again." and "Could not cancel right now, please try again."; changed the NotOwner text to "You can only cancel your own sign-up".
+
+
+## What the agent did without being asked
+Read with `git diff --stat 7e0cc7f HEAD` and `git diff 7e0cc7f HEAD` (17 files, the whole exercise 3 feature).
+- package.json: changed "bugs.url" from the issues page to the repository's .git address. Removed: I set it back to .../issues.
+- src/data/eventRepository.js: kept findAllEventsWithSignUps, which nothing calls any more, and gave it a client parameter. Removed the function.
+- src/data/signUpsRepository.js: imported pool without using it. Removed the import.
+- src/services/eventService.js: getUpcomingEvents filters out past events in JavaScript, although the SQL query already does (WHERE e.event_date > NOW()). Kept: harmless, and the rule is still in one layer.
+- src/views/events.html: rewrote the Sign out handler with createElement instead of innerHTML and removed escapeHtml, which nothing used any more. Kept: same behaviour and safer.
+- test/eventService.test.js: one test without an AC id (getUpcomingEvents returns mySignUpId). Kept: it proves the data the Cancel button needs.
+- test/helpers.js: imports the whole app from src/app.js. Kept: the API tests need it.
+- Dependencies: none added; package.json changed only in the test and migrate scripts and in bugs.url.

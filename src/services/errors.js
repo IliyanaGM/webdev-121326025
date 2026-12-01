@@ -34,7 +34,7 @@ export class SignUpNotFound extends Error {
 }
 
 export class NotOwner extends Error {
-  constructor(message = 'Not owner') {
+  constructor(message = 'You can only cancel your own sign-up') {
     super(message);
     this.name = 'NotOwner';
   }

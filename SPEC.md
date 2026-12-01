@@ -56,6 +56,21 @@ Club events.
 ## Architecture
 <!-- Exercise 3. One request traced through every layer, naming the file for each one,
      plus one place where your own code does not match this layering. -->
+One request, traced through every layer: a signed-in member presses "Sign up" on `/events`.
+
+Server side
+- Route: `src/routes/eventRoutes.js`, `POST /api/events/:id/sign-ups`. `requireAuth` (`src/middleware/requireAuth.js`) answers 401 before anything else when there is no session. The handler only reads `req.session.userId` and `req.params.id`, calls the service and answers 201 with `{ signUp }`; `handleError` in the same file turns the service's error classes into 404, 409 or 403.
+- Service: `signUpForEvent(userId, eventId)` in `src/services/eventService.js` holds the rule and knows nothing about HTTP. In one transaction it locks the event, then refuses with `EventNotFound` (missing, or not a number), `EventInPast`, `AlreadySignedUp` or `EventFull` (all in `src/services/errors.js`), and only then inserts.
+- Database: SQL lives only in `src/data/`. `withTransaction` in `src/data/db.js` gives the service one client between BEGIN and COMMIT; `findEventByIdForUpdate` in `src/data/eventRepository.js` locks the event row with `SELECT ... FOR UPDATE`; `findSignUp`, `countSignUpsForEvent` and `insertSignUp` in `src/data/signUpsRepository.js` read and write `sign_ups`. The count is a separate statement after the lock, so a second request for the last place sees the first one's row. `UNIQUE(event_id, user_id)` and migration 003 (`NOT NULL`) guard the table even if the code is wrong.
+- Back to the client: JSON. Success is 201 with `{ signUp: { id, user_id, event_id, created_at } }`; a refusal is `{ error: <class name>, message }`.
+
+Browser side
+- REST call: the Sign up button's click handler in `src/views/events.html` sends `fetch('/api/events/:id/sign-ups', { method: 'POST' })`; Cancel sends `DELETE /api/sign-ups/:mySignUpId`.
+- State: the page keeps no copy of the data. After a success it calls `loadEvents()`, which asks `GET /api/events` again; the server's answer (`freePlaces` and `mySignUpId` per event) is the state.
+- View: `loadEvents()` draws one card per event with `textContent`: "Sign up", "No places left", or "You are signed up" with Cancel; an error's `message` appears inside that card.
+
+Where the code does not match the layers
+- The rule "only upcoming events, sorted by date" is in two layers: `findUpcomingEventsWithUserSignUps` in `src/data/eventRepository.js` filters with `WHERE e.event_date > NOW()` and sorts in SQL, and `getUpcomingEvents` in the service filters and sorts again. Left as it is for now: the SQL only keeps past events out of the query, while the service's filter is the rule and still holds if the query changes.
 
 ## Acceptance criteria
 - [AC-1] A signed-in member who opens `/events` sees only events whose date is in the future, sorted by date, each with its free places.
@@ -94,16 +109,16 @@ Club events.
 | Criterion | Test |
 | --- | --- |
 | AC-1 |  |
-| AC-2 |  |
-| AC-3 |  |
-| AC-4 |  |
-| AC-5 |  |
+| AC-2 | test/eventService.test.js "AC-2: sign-up adds one row…"; test/api.test.js "AC-2: POST … answers 201" |
+| AC-3 | test/eventService.test.js "AC-3: full event throws EventFull…"; test/api.test.js "AC-3: … full event answers 409" |
+| AC-4 | test/eventService.test.js "AC-4 and AC-22: a second sign-up throws AlreadySignedUp…" |
+| AC-5 | test/eventService.test.js "AC-5: cancelling my own sign-up…"; test/api.test.js "AC-5: DELETE … answers 204" |
 | AC-6 |  |
 | AC-7 |  |
 | AC-8 |  |
 | AC-9 |  |
 | AC-10 |  |
-| AC-11 |  |
+| AC-11 | test/eventService.test.js "AC-11: two signUpForEvent calls at the same time…"; test/api.test.js "AC-11: … one 201, one 409" |
 | AC-12 |  |
 | AC-13 |  |
 | AC-14 |  |
@@ -112,17 +127,24 @@ Club events.
 | AC-17 |  |
 | AC-18 |  |
 | AC-19 |  |
-| AC-20 |  |
-| AC-21 |  |
-| AC-22 |  |
-| AC-23 |  |
-| AC-24 |  |
-| AC-25 |  |
-| AC-26 |  |
+| AC-20 | test/eventService.test.js "AC-20: … throw EventNotFound"; test/api.test.js "AC-20: … answer 404" |
+| AC-21 | test/eventService.test.js "AC-21: a past event throws EventInPast"; test/api.test.js "AC-21: a past event answers 409" |
+| AC-22 | test/eventService.test.js "AC-4 and AC-22: …"; test/api.test.js "AC-22: a second sign-up answers 409" |
+| AC-23 | test/eventService.test.js "AC-23: … throws NotOwner…"; test/api.test.js "AC-23: … answers 403 NotOwner…" |
+| AC-24 | test/api.test.js "AC-24: without any cookie … gets 401…" |
+| AC-25 | test/eventService.test.js "AC-25: … throws SignUpNotFound"; test/api.test.js "AC-25: … answers 404" |
+| AC-26 | test/eventService.test.js "AC-26: … throws EventInPast…"; test/api.test.js "AC-26: … answers 409" |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
+### Slice 1
 - Passed: AC-13 (redirect to /login, and 401 for the API), AC-14 (wrong password message), AC-15 (only future events, read from the table; a deleted row disappears), AC-16 (Sign out ends the session).
 - Missed: no criterion said what happens on a second start, so the seed created a new club and duplicated the events every time; fixed with migration 002 (unique club name) and a seed that looks the club up by name.
 - Interpreted differently: the login answered 400 and showed raw server errors; changed by hand to 401, a generic message for server errors and a new session on sign-in. Opening `/` showed "Cannot GET /", because no criterion covers the root address; `/` now redirects to `/events`.
 - Changed: added AC-17 about starting the app twice. Added account creation (the goal, the `/register` screen, AC-18 and AC-19), because AC-10 assumed a registration that the spec never described.
+
+### Slice 2
+- Passed: AC-2 to AC-5, AC-11 and AC-20 to AC-26, each with a service test and an API test (22 tests); checked again by hand with curl (201, 409, 401, 403, 204) and in the browser.
+- Missed: no criterion says how long the seeded events stay in the future. The seed dates them from the first start, so ten days later `/events` was empty; for now I moved the dates by hand in Neon.
+- Interpreted differently: AC-3 says the member "sees No places left"; the screen shows that text instead of a Sign up button when an event is full, and a 409 from a race shows the same text in the card.
+- Changed: added AC-20 to AC-26 for the refusals before building; after the agent's questions, AC-20 also covers an id that is not a number (404, not 500) and AC-23 also covers an organizer (403).

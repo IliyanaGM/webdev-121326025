@@ -1,25 +1,5 @@
 import pool from './db.js';
 
-export async function findAllEventsWithSignUps(client = pool) {
-  const query = `
-    SELECT 
-      e.id, 
-      e.title, 
-      e.description,
-      e.event_date, 
-      e.place, 
-      e.capacity,
-      e.club_id,
-      COUNT(s.id) AS sign_ups_count
-    FROM events e
-    LEFT JOIN sign_ups s ON e.id = s.event_id
-    GROUP BY e.id
-    ORDER BY e.event_date ASC;
-  `;
-  const result = await client.query(query);
-  return result.rows;
-}
-
 export async function findEventByIdForUpdate(client, eventId) {
   const query = `
     SELECT id, club_id, title, description, event_date, place, capacity
@@ -33,12 +13,12 @@ export async function findEventByIdForUpdate(client, eventId) {
 
 export async function findUpcomingEventsWithUserSignUps(userId, client = pool) {
   const query = `
-    SELECT 
-      e.id, 
-      e.title, 
+    SELECT
+      e.id,
+      e.title,
       e.description,
-      e.event_date, 
-      e.place, 
+      e.event_date,
+      e.place,
       e.capacity,
       e.club_id,
       COUNT(s.id) AS sign_ups_count,

@@ -1,5 +1,3 @@
-import pool from './db.js';
-
 export async function insertSignUp(client, userId, eventId) {
   const query = `
     INSERT INTO sign_ups (user_id, event_id)
@@ -12,7 +10,7 @@ export async function insertSignUp(client, userId, eventId) {
 
 export async function findSignUpByIdWithEvent(client, signUpId) {
   const query = `
-    SELECT 
+    SELECT
       s.id AS sign_up_id,
       s.user_id,
       s.event_id,

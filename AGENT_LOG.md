@@ -139,7 +139,6 @@ Changed during review: sign_ups already existed, so migration 003 only adds NOT 
 - Went wrong: The first answer for step 5 was cut off by "API Error: Incomplete JSON segment" and I had to ask again. All the seeded events had already passed, because the seed dates them from the first start on 6 November, so /events was empty.
 - Changed by hand: Moved the three future seeded events a week ahead with an UPDATE in the Neon SQL Editor; changed the fallback texts to "Could not sign up right now, please try again." and "Could not cancel right now, please try again."; changed the NotOwner text to "You can only cancel your own sign-up".
 
-
 ## What the agent did without being asked
 Read with `git diff --stat 7e0cc7f HEAD` and `git diff 7e0cc7f HEAD` (17 files, the whole exercise 3 feature).
 - package.json: changed "bugs.url" from the issues page to the repository's .git address. Removed: I set it back to .../issues.
@@ -150,3 +149,23 @@ Read with `git diff --stat 7e0cc7f HEAD` and `git diff 7e0cc7f HEAD` (17 files, 
 - test/eventService.test.js: one test without an AC id (getUpcomingEvents returns mySignUpId). Kept: it proves the data the Cancel button needs.
 - test/helpers.js: imports the whole app from src/app.js. Kept: the API tests need it.
 - Dependencies: none added; package.json changed only in the test and migrate scripts and in bugs.url.
+
+
+## 2026-12-01 · Slice 3: accounts (register, Google sign-in, linking)
+- Goal: Registration with a password, sign-in with Google and linking by a verified e-mail: AC-10, AC-18, AC-19 and AC-27 to AC-29.
+- Delegated: The plan, then one step at a time.
+- Autonomy: As in exercise 3: one step, then stop; every file and command with "Allow once"; never npm start or git.
+- Checkpoints: Plan review before any code; read every file before allowing it; npm test with fail 0 and git diff --staged before every commit.
+- Went wrong:
+- Changed by hand: Created the Google Cloud project club-events, the OAuth consent screen (Testing, with me as the test user) and a web client with two redirect URIs (the codespace address and localhost); added GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and PUBLIC_BASE_URL as Codespaces secrets; wrote AC-27 to AC-29 and the new Linking line in SPEC.md.
+
+### The plan (after review)
+1. **Migration, error classes, repository** (no tests): `migrations/004_accounts_google.sql` adds `users.google_id` (unique, may be null) and lets `password_hash` be null; error classes InvalidEmail, WeakPassword, EmailAlreadyExists, InvalidState, UnverifiedEmailTaken, GoogleAuthError; `userRepository.js` reads and writes `google_id`.
+2. **Registration**: tests first (AC-27 in `test/authService.test.js`, AC-18 in `test/api.test.js`); `registerUser` in `authService.js` checks the e-mail, a password of at least 8 characters and a free e-mail, and takes the name from the part before @ when none is given; `POST /api/auth/register` signs the person in with session.regenerate and answers 201, 422 or 409; `public/register.html` served by `GET /register`, linked from `/login`.
+3. **Google linking rule**: tests first with a fake Google client (AC-10, AC-29, a password sign-in to a Google-only account answers 401); `src/services/googleClient.js` (URL, code exchange, profile, with the built-in fetch); `signInWithGoogle(code, googleClient)` returns the user and never touches the session.
+4. **Google routes**: tests first (AC-28: a wrong state redirects to `/login?error=state`); `createApp({ googleClient } = {})` in `src/app.js`, with a default export that uses the real client; `GET /api/auth/google` and `GET /api/auth/google/callback` check the state, call the service, regenerate the session and redirect.
+5. **UI**: tests first for AC-19 and the whole AC-10 story; "Sign in with Google" on `/login` and `/register`; `/login` turns `?error=` codes into the sentences from SPEC.md.
+
+Dependencies added: none.
+
+Changed during review: the register page moved from src/views/ to public/, because it needs no sign-in; the whole Google sign-in became one service function with the Google client passed in, and createApp({ googleClient }) lets the API tests use a fake, so no test touches the network; registration signs the person in and answers 201, 422 or 409; the name comes from the e-mail or the Google profile; callback errors redirect with a code, never with message text; the AC-10 test was spelled out; no tests for the migration or the UI; the service never touches the session; app.js keeps its default export so the existing tests keep working.

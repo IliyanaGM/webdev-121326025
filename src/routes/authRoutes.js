@@ -1,6 +1,7 @@
 import express from 'express';
-import { authenticateUser, getUserById } from '../services/authService.js';
+import { authenticateUser, getUserById, registerUser } from '../services/authService.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { InvalidEmail, WeakPassword, EmailAlreadyExists } from '../services/errors.js';
 
 const router = express.Router();
 
@@ -27,6 +28,36 @@ router.post('/login', async (req, res) => {
         return res.status(500).json({ error: 'Server error, please try again' });
       }
       res.json({ user });
+    });
+  });
+});
+
+router.post('/register', async (req, res) => {
+  let user;
+  try {
+    const { email, password, name } = req.body;
+    user = await registerUser({ email, password, name });
+  } catch (err) {
+    if (err instanceof InvalidEmail || err instanceof WeakPassword) {
+      return res.status(422).json({ error: err.name, message: err.message });
+    }
+    if (err instanceof EmailAlreadyExists) {
+      return res.status(409).json({ error: err.name, message: err.message });
+    }
+    console.error('Registration failed:', err);
+    return res.status(500).json({ error: 'ServerError', message: 'Server error, please try again' });
+  }
+
+  req.session.regenerate((err) => {
+    if (err) {
+      return res.status(500).json({ error: 'Server error, please try again' });
+    }
+    req.session.userId = user.id;
+    req.session.save((err) => {
+      if (err) {
+        return res.status(500).json({ error: 'Server error, please try again' });
+      }
+      res.status(201).json({ user });
     });
   });
 });

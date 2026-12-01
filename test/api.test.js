@@ -300,3 +300,60 @@ test('AC-24: without any cookie, POST /api/events/:id/sign-ups gets 401 and DELE
   const dbRes2 = await pool.query('SELECT * FROM sign_ups WHERE id = $1', [signUp.id]);
   assert.strictEqual(dbRes2.rows.length, 1);
 });
+
+test('AC-18: POST /api/auth/register answers 201, sets session cookie, and allows GET /api/events; duplicate answers 409 EmailAlreadyExists', async () => {
+  await resetDatabase();
+
+  const res = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'newuser@example.com', password: 'Password123!' })
+  });
+
+  assert.strictEqual(res.status, 201);
+  const data = await res.json();
+  assert.ok(data.user);
+
+  const cookie = res.headers.get('set-cookie');
+  assert.ok(cookie);
+
+  const eventsRes = await fetch(`${baseUrl}/api/events`, {
+    headers: { Cookie: cookie }
+  });
+  assert.strictEqual(eventsRes.status, 200);
+
+  const resDuplicate = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'newuser@example.com', password: 'Password123!' })
+  });
+
+  assert.strictEqual(resDuplicate.status, 409);
+  const dupData = await resDuplicate.json();
+  assert.strictEqual(dupData.error, 'EmailAlreadyExists');
+});
+
+test('AC-27: POST /api/auth/register with invalid email or short password answers 422 and adds no row', async () => {
+  await resetDatabase();
+
+  const resEmail = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'bademail', password: 'Password123!' })
+  });
+  assert.strictEqual(resEmail.status, 422);
+  const dataEmail = await resEmail.json();
+  assert.strictEqual(dataEmail.error, 'InvalidEmail');
+
+  const resPassword = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'valid@example.com', password: 'Pass123' })
+  });
+  assert.strictEqual(resPassword.status, 422);
+  const dataPassword = await resPassword.json();
+  assert.strictEqual(dataPassword.error, 'WeakPassword');
+
+  const dbRes = await pool.query('SELECT * FROM users');
+  assert.strictEqual(dbRes.rows.length, 0);
+});

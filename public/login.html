@@ -57,6 +57,18 @@
       color: #cc0000;
       font-size: 0.9rem;
     }
+    .links {
+      margin-top: 1rem;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+    .links a {
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .links a:hover {
+      text-decoration: underline;
+    }
   </style>
 </head>
 <body>
@@ -72,6 +84,9 @@
     </div>
     <button type="submit" id="submit-btn">Sign in</button>
     <div id="error" aria-live="polite"></div>
+    <div class="links">
+      <a href="/register">No account? Create one</a>
+    </div>
   </form>
 
   <script>

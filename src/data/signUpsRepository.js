@@ -1,3 +1,5 @@
+import pool from './db.js';
+
 export async function insertSignUp(client, userId, eventId) {
   const query = `
     INSERT INTO sign_ups (user_id, event_id)
@@ -38,4 +40,16 @@ export async function findSignUp(client, userId, eventId) {
   const query = `SELECT * FROM sign_ups WHERE user_id = $1 AND event_id = $2;`;
   const result = await client.query(query, [userId, eventId]);
   return result.rows[0] || null;
+}
+
+export async function findSignUpNamesForEvent(eventId, client = pool) {
+  const query = `
+    SELECT u.name
+    FROM sign_ups s
+    JOIN users u ON s.user_id = u.id
+    WHERE s.event_id = $1
+    ORDER BY s.created_at ASC;
+  `;
+  const result = await client.query(query, [eventId]);
+  return result.rows.map(row => ({ name: row.name }));
 }

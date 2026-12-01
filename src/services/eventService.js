@@ -1,13 +1,17 @@
 import { withTransaction } from '../data/db.js';
-import { findEventByIdForUpdate, findUpcomingEventsWithUserSignUps } from '../data/eventRepository.js';
-import { insertSignUp, findSignUpByIdWithEvent, deleteSignUp, countSignUpsForEvent, findSignUp } from '../data/signUpsRepository.js';
+import { findEventByIdForUpdate, findUpcomingEventsWithUserSignUps, insertEvent, updateEventById } from '../data/eventRepository.js';
+import { insertSignUp, findSignUpByIdWithEvent, deleteSignUp, countSignUpsForEvent, findSignUp, findSignUpNamesForEvent } from '../data/signUpsRepository.js';
+import { isOrganizerOfClub } from '../data/clubRepository.js';
 import {
   EventNotFound,
   EventInPast,
   EventFull,
   AlreadySignedUp,
   SignUpNotFound,
-  NotOwner
+  NotOwner,
+  InvalidEventInput,
+  NotClubOrganizer,
+  CapacityBelowSignUps
 } from './errors.js';
 
 function isValidPositiveInteger(id) {
@@ -20,6 +24,109 @@ function isValidPositiveInteger(id) {
     return Number.isInteger(num) && num > 0;
   }
   return false;
+}
+
+function validateEventInput(data) {
+  if (!data || typeof data !== 'object') {
+    throw new InvalidEventInput();
+  }
+  const { title, place, eventDate, capacity } = data;
+
+  if (typeof title !== 'string' || title.trim() === '') {
+    throw new InvalidEventInput();
+  }
+  if (typeof place !== 'string' || place.trim() === '') {
+    throw new InvalidEventInput();
+  }
+  if (!Number.isInteger(capacity) || capacity < 1) {
+    throw new InvalidEventInput();
+  }
+  const parsedDate = new Date(eventDate);
+  if (isNaN(parsedDate.getTime()) || parsedDate <= new Date()) {
+    throw new InvalidEventInput();
+  }
+}
+
+export async function createEvent(userId, data) {
+  if (!data || !isValidPositiveInteger(data.clubId)) {
+    throw new InvalidEventInput();
+  }
+
+  return await withTransaction(async (client) => {
+    const isOrg = await isOrganizerOfClub(userId, data.clubId, client);
+    if (!isOrg) {
+      throw new NotClubOrganizer();
+    }
+
+    validateEventInput(data);
+
+    return await insertEvent({
+      clubId: data.clubId,
+      title: data.title.trim(),
+      description: data.description,
+      eventDate: new Date(data.eventDate),
+      place: data.place.trim(),
+      capacity: data.capacity
+    }, client);
+  });
+}
+
+export async function updateEvent(userId, eventId, data) {
+  if (!isValidPositiveInteger(eventId)) {
+    throw new EventNotFound();
+  }
+
+  return await withTransaction(async (client) => {
+    const event = await findEventByIdForUpdate(client, eventId);
+    if (!event) {
+      throw new EventNotFound();
+    }
+
+    const isOrg = await isOrganizerOfClub(userId, event.club_id, client);
+    if (!isOrg) {
+      throw new NotClubOrganizer();
+    }
+
+    validateEventInput(data);
+
+    const now = new Date();
+    if (new Date(event.event_date) <= now) {
+      throw new EventInPast();
+    }
+
+    const signUpsCount = await countSignUpsForEvent(client, eventId);
+    if (data.capacity < signUpsCount) {
+      throw new CapacityBelowSignUps();
+    }
+
+    return await updateEventById(eventId, {
+      title: data.title.trim(),
+      description: data.description,
+      eventDate: new Date(data.eventDate),
+      place: data.place.trim(),
+      capacity: data.capacity
+    }, client);
+  });
+}
+
+export async function listSignUpsForEvent(userId, eventId) {
+  if (!isValidPositiveInteger(eventId)) {
+    throw new EventNotFound();
+  }
+
+  return await withTransaction(async (client) => {
+    const event = await findEventByIdForUpdate(client, eventId);
+    if (!event) {
+      throw new EventNotFound();
+    }
+
+    const isOrg = await isOrganizerOfClub(userId, event.club_id, client);
+    if (!isOrg) {
+      throw new NotClubOrganizer();
+    }
+
+    return await findSignUpNamesForEvent(eventId, client);
+  });
 }
 
 export async function signUpForEvent(userId, eventId) {

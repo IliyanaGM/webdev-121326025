@@ -81,3 +81,24 @@ export class GoogleAuthError extends Error {
     this.name = 'GoogleAuthError';
   }
 }
+
+export class InvalidEventInput extends Error {
+  constructor(message = 'Please give a title, a place, a future date and a whole number of places of at least 1') {
+    super(message);
+    this.name = 'InvalidEventInput';
+  }
+}
+
+export class NotClubOrganizer extends Error {
+  constructor(message = 'Only an organizer of this club can do that') {
+    super(message);
+    this.name = 'NotClubOrganizer';
+  }
+}
+
+export class CapacityBelowSignUps extends Error {
+  constructor(message = 'More members are already signed up than that') {
+    super(message);
+    this.name = 'CapacityBelowSignUps';
+  }
+}

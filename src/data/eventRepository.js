@@ -32,3 +32,24 @@ export async function findUpcomingEventsWithUserSignUps(userId, client = pool) {
   const result = await client.query(query, [userId]);
   return result.rows;
 }
+
+export async function insertEvent({ clubId, title, description, eventDate, place, capacity }, client = pool) {
+  const query = `
+    INSERT INTO events (club_id, title, description, event_date, place, capacity)
+    VALUES ($1, $2, $3, $4, $5, $6)
+    RETURNING id, club_id, title, description, event_date, place, capacity;
+  `;
+  const result = await client.query(query, [clubId, title, description || null, eventDate, place, capacity]);
+  return result.rows[0];
+}
+
+export async function updateEventById(eventId, { title, description, eventDate, place, capacity }, client = pool) {
+  const query = `
+    UPDATE events
+    SET title = $1, description = $2, event_date = $3, place = $4, capacity = $5
+    WHERE id = $6
+    RETURNING id, club_id, title, description, event_date, place, capacity;
+  `;
+  const result = await client.query(query, [title, description || null, eventDate, place, capacity, eventId]);
+  return result.rows[0];
+}

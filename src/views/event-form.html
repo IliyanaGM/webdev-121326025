@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Form - Club Events</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem;
+      background: #f8f9fa;
+      color: #333;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid #dee2e6;
+      padding-bottom: 1rem;
+    }
+    .user-info {
+      font-weight: 500;
+    }
+    button, .btn {
+      background: #007bff;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      text-decoration: none;
+      display: inline-block;
+    }
+    button:hover:not(:disabled), .btn:hover {
+      background: #0056b3;
+    }
+    button:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+    .form-container {
+      background: white;
+      border: 1px solid #dee2e6;
+      border-radius: 6px;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+    }
+    input[type="text"],
+    input[type="datetime-local"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.5rem;
+      border: 1px solid #ced4da;
+      border-radius: 4px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+    }
+    .state-message {
+      text-align: center;
+      padding: 3rem;
+      color: #6c757d;
+      font-size: 1.1rem;
+    }
+    .error-message {
+      color: #dc3545;
+      background: #f8d7da;
+      border: 1px solid #f5c6cb;
+      padding: 1rem;
+      border-radius: 4px;
+      margin-bottom: 1rem;
+    }
+    .back-link {
+      display: inline-block;
+      margin-top: 1rem;
+      color: #007bff;
+      text-decoration: none;
+    }
+    .back-link:hover {
+      text-decoration: underline;
+    }
+    .actions {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      margin-top: 1.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Club Events</h1>
+    <div>
+      <span class="user-info" id="userName">Loading user...</span>
+      <button id="signOutBtn" style="margin-left: 1rem;">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="errorContainer"></div>
+    <div id="mainContainer" class="state-message">Loading…</div>
+  </main>
+
+  <script>
+    async function loadUser() {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById('userName').textContent = data.user.name || data.user.email;
+        } else {
+          document.getElementById('userName').textContent = '';
+        }
+      } catch (err) {
+        console.error('Failed to load user:', err);
+      }
+    }
+
+    async function initForm() {
+      const mainContainer = document.getElementById('mainContainer');
+      const errorContainer = document.getElementById('errorContainer');
+      errorContainer.textContent = '';
+
+      const pathname = location.pathname;
+      const isEdit = pathname.includes('/edit');
+
+      try {
+        mainContainer.textContent = 'Loading…';
+        mainContainer.className = 'state-message';
+
+        if (isEdit) {
+          const parts = pathname.split('/').filter(Boolean);
+          const eventId = parts[1];
+
+          const res = await fetch(`/api/events/${eventId}`);
+          if (res.status === 401) {
+            window.location.href = '/login';
+            return;
+          }
+          if (res.status === 404) {
+            mainContainer.textContent = '';
+            const msg = document.createElement('div');
+            msg.className = 'state-message';
+            msg.textContent = 'This event does not exist';
+            mainContainer.appendChild(msg);
+
+            const backA = document.createElement('a');
+            backA.href = '/events';
+            backA.className = 'back-link';
+            backA.textContent = 'Back to events';
+            mainContainer.appendChild(backA);
+            return;
+          }
+          if (!res.ok) {
+            throw new Error('Failed to load event');
+          }
+
+          const data = await res.json();
+          const event = data.event;
+          const canManage = data.canManage;
+
+          if (!canManage) {
+            mainContainer.textContent = '';
+            const msg = document.createElement('div');
+            msg.className = 'state-message';
+            msg.textContent = 'Only an organizer of this club can do that';
+            mainContainer.appendChild(msg);
+
+            const backA = document.createElement('a');
+            backA.href = `/events/${eventId}`;
+            backA.className = 'back-link';
+            backA.textContent = 'Back to event';
+            mainContainer.appendChild(backA);
+            return;
+          }
+
+          renderForm({
+            mode: 'edit',
+            eventId: event.id,
+            clubId: event.club_id,
+            clubName: event.club_name,
+            title: event.title,
+            description: event.description || '',
+            eventDate: event.event_date,
+            place: event.place,
+            capacity: event.capacity
+          });
+
+        } else {
+          const res = await fetch('/api/me/clubs');
+          if (res.status === 401) {
+            window.location.href = '/login';
+            return;
+          }
+          if (!res.ok) {
+            throw new Error('Failed to load clubs');
+          }
+
+          const data = await res.json();
+          const clubs = data.clubs;
+
+          if (!clubs || clubs.length === 0) {
+            mainContainer.textContent = '';
+            const msg = document.createElement('div');
+            msg.className = 'state-message';
+            msg.textContent = 'Only an organizer of a club can create events';
+            mainContainer.appendChild(msg);
+
+            const backA = document.createElement('a');
+            backA.href = '/events';
+            backA.className = 'back-link';
+            backA.textContent = 'Back to events';
+            mainContainer.appendChild(backA);
+            return;
+          }
+
+          renderForm({
+            mode: 'new',
+            clubs: clubs
+          });
+        }
+      } catch (err) {
+        mainContainer.textContent = '';
+        const globalErr = document.createElement('div');
+        globalErr.className = 'error-message';
+        globalErr.textContent = 'Could not load form right now, please try again';
+        errorContainer.appendChild(globalErr);
+
+        const backA = document.createElement('a');
+        backA.href = '/events';
+        backA.className = 'back-link';
+        backA.textContent = 'Back to events';
+        mainContainer.appendChild(backA);
+      }
+    }
+
+    function renderForm(config) {
+      const mainContainer = document.getElementById('mainContainer');
+      mainContainer.textContent = '';
+      mainContainer.className = 'form-container';
+
+      const form = document.createElement('form');
+
+      let clubSelect = null;
+      if (config.mode === 'new' && config.clubs.length > 1) {
+        const group = document.createElement('div');
+        group.className = 'form-group';
+
+        const label = document.createElement('label');
+        label.setAttribute('for', 'clubSelect');
+        label.textContent = 'Club';
+        group.appendChild(label);
+
+        clubSelect = document.createElement('select');
+        clubSelect.id = 'clubSelect';
+        clubSelect.required = true;
+
+        const defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = 'Select a club';
+        defaultOption.disabled = true;
+        defaultOption.selected = true;
+        clubSelect.appendChild(defaultOption);
+
+        config.clubs.forEach(club => {
+          const opt = document.createElement('option');
+          opt.value = club.id;
+          opt.textContent = club.name;
+          clubSelect.appendChild(opt);
+        });
+
+        group.appendChild(clubSelect);
+        form.appendChild(group);
+      }
+
+      const titleGroup = document.createElement('div');
+      titleGroup.className = 'form-group';
+      const titleLabel = document.createElement('label');
+      titleLabel.setAttribute('for', 'titleInput');
+      titleLabel.textContent = 'Title';
+      titleGroup.appendChild(titleLabel);
+
+      const titleInput = document.createElement('input');
+      titleInput.type = 'text';
+      titleInput.id = 'titleInput';
+      titleInput.required = true;
+      if (config.title) titleInput.value = config.title;
+      titleGroup.appendChild(titleInput);
+      form.appendChild(titleGroup);
+
+      const descGroup = document.createElement('div');
+      descGroup.className = 'form-group';
+      const descLabel = document.createElement('label');
+      descLabel.setAttribute('for', 'descInput');
+      descLabel.textContent = 'Description';
+      descGroup.appendChild(descLabel);
+
+      const descTextarea = document.createElement('textarea');
+      descTextarea.id = 'descInput';
+      if (config.description) descTextarea.value = config.description;
+      descGroup.appendChild(descTextarea);
+      form.appendChild(descGroup);
+
+      const dateGroup = document.createElement('div');
+      dateGroup.className = 'form-group';
+      const dateLabel = document.createElement('label');
+      dateLabel.setAttribute('for', 'dateInput');
+      dateLabel.textContent = 'Date and time';
+      dateGroup.appendChild(dateLabel);
+
+      const dateInput = document.createElement('input');
+      dateInput.type = 'datetime-local';
+      dateInput.id = 'dateInput';
+      dateInput.required = true;
+      if (config.eventDate) {
+        const d = new Date(config.eventDate);
+        if (!isNaN(d.getTime())) {
+          const year = d.getFullYear();
+          const month = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          const hours = String(d.getHours()).padStart(2, '0');
+          const minutes = String(d.getMinutes()).padStart(2, '0');
+          dateInput.value = `${year}-${month}-${day}T${hours}:${minutes}`;
+        }
+      }
+      dateGroup.appendChild(dateInput);
+      form.appendChild(dateGroup);
+
+      const placeGroup = document.createElement('div');
+      placeGroup.className = 'form-group';
+      const placeLabel = document.createElement('label');
+      placeLabel.setAttribute('for', 'placeInput');
+      placeLabel.textContent = 'Place';
+      placeGroup.appendChild(placeLabel);
+
+      const placeInput = document.createElement('input');
+      placeInput.type = 'text';
+      placeInput.id = 'placeInput';
+      placeInput.required = true;
+      if (config.place) placeInput.value = config.place;
+      placeGroup.appendChild(placeInput);
+      form.appendChild(placeGroup);
+
+      const capGroup = document.createElement('div');
+      capGroup.className = 'form-group';
+      const capLabel = document.createElement('label');
+      capLabel.setAttribute('for', 'capInput');
+      capLabel.textContent = 'Number of places';
+      capGroup.appendChild(capLabel);
+
+      const capInput = document.createElement('input');
+      capInput.type = 'number';
+      capInput.id = 'capInput';
+      capInput.min = '1';
+      capInput.step = '1';
+      capInput.required = true;
+      if (config.capacity !== undefined) capInput.value = config.capacity;
+      capGroup.appendChild(capInput);
+      form.appendChild(capGroup);
+
+      const formError = document.createElement('div');
+      formError.className = 'error-message';
+      formError.style.display = 'none';
+      form.appendChild(formError);
+
+      const actionsDiv = document.createElement('div');
+      actionsDiv.className = 'actions';
+
+      const submitBtn = document.createElement('button');
+      submitBtn.type = 'submit';
+      submitBtn.textContent = config.mode === 'edit' ? 'Save' : 'Create event';
+      actionsDiv.appendChild(submitBtn);
+
+      const cancelLink = document.createElement('a');
+      cancelLink.href = config.mode === 'edit' ? `/events/${config.eventId}` : '/events';
+      cancelLink.className = 'back-link';
+      cancelLink.style.marginTop = '0';
+      cancelLink.textContent = 'Cancel';
+      actionsDiv.appendChild(cancelLink);
+
+      form.appendChild(actionsDiv);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        formError.style.display = 'none';
+        formError.textContent = '';
+
+        let clubId = config.mode === 'new' && config.clubs.length === 1 ? config.clubs[0].id : (config.mode === 'edit' ? config.clubId : (clubSelect ? clubSelect.value : null));
+
+        if (!clubId) {
+          formError.textContent = 'Please select a club';
+          formError.style.display = 'block';
+          return;
+        }
+
+        const title = titleInput.value.trim();
+        const description = descTextarea.value.trim();
+        const dateVal = dateInput.value;
+        const place = placeInput.value.trim();
+        const capVal = capInput.value;
+
+        if (!title || !dateVal || !place || !capVal) {
+          formError.textContent = 'Please fill in all required fields';
+          formError.style.display = 'block';
+          return;
+        }
+
+        const payload = {
+          clubId,
+          title,
+          description,
+          eventDate: new Date(dateVal).toISOString(),
+          place,
+          capacity: Number(capVal)
+        };
+
+        submitBtn.disabled = true;
+        const originalBtnText = submitBtn.textContent;
+        submitBtn.textContent = 'Saving…';
+
+        try {
+          const url = config.mode === 'edit' ? `/api/events/${config.eventId}` : '/api/events';
+          const method = config.mode === 'edit' ? 'PUT' : 'POST';
+
+          const res = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.status === 401) {
+            window.location.href = '/login';
+            return;
+          }
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            formError.textContent = errData.message || 'Could not save right now, please try again';
+            formError.style.display = 'block';
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalBtnText;
+            return;
+          }
+
+          const resData = await res.json();
+          const savedEventId = resData.event && resData.event.id ? resData.event.id : (config.mode === 'edit' ? config.eventId : null);
+          window.location.href = savedEventId ? `/events/${savedEventId}` : '/events';
+
+        } catch (err) {
+          formError.textContent = 'Could not save right now, please try again';
+          formError.style.display = 'block';
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalBtnText;
+        }
+      });
+
+      mainContainer.appendChild(form);
+    }
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      const errorContainer = document.getElementById('errorContainer');
+      errorContainer.textContent = '';
+      try {
+        const res = await fetch('/api/auth/logout', { method: 'POST' });
+        if (res.ok) {
+          window.location.href = `/login`;
+          return;
+        }
+        const errDiv = document.createElement('div');
+        errDiv.className = 'error-message';
+        errDiv.textContent = 'Could not sign out, please try again.';
+        errorContainer.appendChild(errDiv);
+      } catch (err) {
+        const errDiv = document.createElement('div');
+        errDiv.className = 'error-message';
+        errDiv.textContent = 'Could not sign out, please check your connection and try again.';
+        errorContainer.appendChild(errDiv);
+      }
+    });
+
+    loadUser();
+    initForm();
+  </script>
+</body>
+</html>

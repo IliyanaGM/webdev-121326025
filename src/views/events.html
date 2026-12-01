@@ -86,7 +86,10 @@
 </head>
 <body>
   <header>
-    <h1>Upcoming Events</h1>
+    <div style="display: flex; align-items: center; gap: 1rem;">
+      <h1>Upcoming Events</h1>
+      <a href="/events/new" class="btn" id="newEventLink" style="display: none;">New event</a>
+    </div>
     <div>
       <span class="user-info" id="userName">Loading user...</span>
       <button id="signOutBtn" style="margin-left: 1rem;">Sign out</button>
@@ -259,6 +262,21 @@
       }
     }
 
+    async function checkClubs() {
+      try {
+        const res = await fetch('/api/me/clubs');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.clubs && data.clubs.length > 0) {
+            const link = document.getElementById('newEventLink');
+            if (link) link.style.display = 'inline-block';
+          }
+        }
+      } catch (err) {
+        console.error('Failed to check clubs:', err);
+      }
+    }
+
     document.getElementById('signOutBtn').addEventListener('click', async () => {
       const errorContainer = document.getElementById('errorContainer');
       errorContainer.textContent = '';
@@ -281,6 +299,7 @@
     });
 
     loadUser();
+    checkClubs();
     loadEvents();
   </script>
 </body>

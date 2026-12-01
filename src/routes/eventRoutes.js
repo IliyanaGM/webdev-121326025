@@ -122,6 +122,14 @@ router.get('/events', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, '../views/events.html'));
 });
 
+router.get('/events/new', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../views/event-form.html'));
+});
+
+router.get('/events/:id/edit', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../views/event-form.html'));
+});
+
 router.get('/events/:id', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, '../views/event.html'));
 });

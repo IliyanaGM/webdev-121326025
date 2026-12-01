@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS club_organizers (
+  club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (club_id, user_id)
+);

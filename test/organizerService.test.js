@@ -1,0 +1,161 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert';
+import pool from '../src/data/db.js';
+import { resetDatabase, createUser, createClub, createEvent, makeOrganizer, closePool } from './helpers.js';
+import { createEvent as serviceCreateEvent, updateEvent, listSignUpsForEvent } from '../src/services/eventService.js';
+
+after(async () => { await closePool(); });
+
+const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString();
+
+async function countEvents() {
+  const res = await pool.query('SELECT COUNT(*)::int AS n FROM events');
+  return res.rows[0].n;
+}
+
+async function readEvent(id) {
+  const res = await pool.query('SELECT * FROM events WHERE id = $1', [id]);
+  return res.rows[0];
+}
+
+async function signUp(eventId, userId) {
+  await pool.query('INSERT INTO sign_ups (event_id, user_id) VALUES ($1, $2)', [eventId, userId]);
+}
+
+async function rejectsWith(fn, name) {
+  await assert.rejects(fn, (err) => {
+    assert.strictEqual(err.name, name);
+    return true;
+  });
+}
+
+// Two clubs: org1 organizes club1, org2 organizes club2, member organizes nothing.
+async function setup() {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const org1 = await createUser('org1@example.com', 'organizer');
+  const org2 = await createUser('org2@example.com', 'organizer');
+  const member = await createUser('member@example.com', 'member');
+  await makeOrganizer(org1.id, club1.id);
+  await makeOrganizer(org2.id, club2.id);
+  return { club1, club2, org1, org2, member };
+}
+
+const validEvent = (clubId) => ({
+  clubId, title: 'Workshop', description: 'Bring a laptop', eventDate: inDays(5), place: 'Room 101', capacity: 10
+});
+
+test('AC-6: an organizer creates an event for their club and one row appears', async () => {
+  const { club1, org1 } = await setup();
+  const before = await countEvents();
+  const event = await serviceCreateEvent(org1.id, validEvent(club1.id));
+  assert.ok(event.id);
+  assert.strictEqual(event.club_id, club1.id);
+  assert.strictEqual(event.title, 'Workshop');
+  assert.strictEqual(await countEvents(), before + 1);
+});
+
+test('AC-8: a member who creates an event gets NotClubOrganizer and no row appears', async () => {
+  const { club1, member } = await setup();
+  const before = await countEvents();
+  await rejectsWith(() => serviceCreateEvent(member.id, validEvent(club1.id)), 'NotClubOrganizer');
+  assert.strictEqual(await countEvents(), before);
+});
+
+test('AC-8: a member with bad data still gets NotClubOrganizer, not InvalidEventInput', async () => {
+  const { club1, member } = await setup();
+  await rejectsWith(() => serviceCreateEvent(member.id, { ...validEvent(club1.id), title: '' }), 'NotClubOrganizer');
+});
+
+test('AC-31: an organizer of another club cannot create, edit or list sign-ups, and nothing changes', async () => {
+  const { club1, org2 } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  const before = await countEvents();
+  await rejectsWith(() => serviceCreateEvent(org2.id, validEvent(club1.id)), 'NotClubOrganizer');
+  await rejectsWith(() => updateEvent(org2.id, event.id, { ...validEvent(club1.id), place: 'Elsewhere' }), 'NotClubOrganizer');
+  await rejectsWith(() => listSignUpsForEvent(org2.id, event.id), 'NotClubOrganizer');
+  assert.strictEqual(await countEvents(), before);
+  assert.strictEqual((await readEvent(event.id)).place, event.place);
+});
+
+test('AC-31: a club that does not exist gives NotClubOrganizer', async () => {
+  const { org1 } = await setup();
+  await rejectsWith(() => serviceCreateEvent(org1.id, validEvent(999999)), 'NotClubOrganizer');
+});
+
+test('AC-30: empty title or place, a date not in the future, bad places or no clubId give InvalidEventInput', async () => {
+  const { club1, org1 } = await setup();
+  const before = await countEvents();
+  const bad = [
+    { title: '' },
+    { title: '   ' },
+    { place: '' },
+    { eventDate: inDays(-1) },
+    { eventDate: 'not a date' },
+    { capacity: 0 },
+    { capacity: 2.5 },
+    { capacity: 'ten' },
+    { clubId: undefined },
+    { clubId: 'abc' }
+  ];
+  for (const change of bad) {
+    await rejectsWith(() => serviceCreateEvent(org1.id, { ...validEvent(club1.id), ...change }), 'InvalidEventInput');
+  }
+  assert.strictEqual(await countEvents(), before);
+});
+
+test('AC-30: updateEvent with an empty place gives InvalidEventInput and the row does not change', async () => {
+  const { club1, org1 } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  await rejectsWith(() => updateEvent(org1.id, event.id, { ...validEvent(club1.id), place: '' }), 'InvalidEventInput');
+  assert.strictEqual((await readEvent(event.id)).place, event.place);
+});
+
+test('AC-7: an organizer changes the place and the row shows the new place', async () => {
+  const { club1, org1 } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  const updated = await updateEvent(org1.id, event.id, { ...validEvent(club1.id), place: 'New Room 202', capacity: 15 });
+  assert.strictEqual(updated.place, 'New Room 202');
+  const row = await readEvent(event.id);
+  assert.strictEqual(row.place, 'New Room 202');
+  assert.strictEqual(row.capacity, 15);
+});
+
+test('AC-32: an event id that does not exist or "abc" gives EventNotFound', async () => {
+  const { club1, org1 } = await setup();
+  for (const id of [999999, 'abc']) {
+    await rejectsWith(() => updateEvent(org1.id, id, validEvent(club1.id)), 'EventNotFound');
+    await rejectsWith(() => listSignUpsForEvent(org1.id, id), 'EventNotFound');
+  }
+});
+
+test('AC-33: places below the members already signed up give CapacityBelowSignUps and the row keeps its places', async () => {
+  const { club1, org1, member } = await setup();
+  const other = await createUser('other@example.com', 'member');
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+  await signUp(event.id, member.id);
+  await signUp(event.id, other.id);
+  await rejectsWith(() => updateEvent(org1.id, event.id, { ...validEvent(club1.id), capacity: 1 }), 'CapacityBelowSignUps');
+  assert.strictEqual((await readEvent(event.id)).capacity, 5);
+  const ok = await updateEvent(org1.id, event.id, { ...validEvent(club1.id), capacity: 2 });
+  assert.strictEqual(ok.capacity, 2);
+});
+
+test('AC-34: editing an event whose date has passed gives EventInPast and the row does not change', async () => {
+  const { club1, org1 } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: -2, capacity: 5 });
+  await rejectsWith(() => updateEvent(org1.id, event.id, { ...validEvent(club1.id), place: 'Moved' }), 'EventInPast');
+  assert.strictEqual((await readEvent(event.id)).place, event.place);
+});
+
+test('AC-9: the organizer sees the names of signed-up members; a member gets NotClubOrganizer', async () => {
+  const { club1, org1, member } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+  await signUp(event.id, member.id);
+  const list = await listSignUpsForEvent(org1.id, event.id);
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(typeof list[0].name, 'string');
+  assert.ok(list[0].name.length > 0);
+  await rejectsWith(() => listSignUpsForEvent(member.id, event.id), 'NotClubOrganizer');
+});

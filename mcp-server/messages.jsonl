@@ -1,3 +1,4 @@
+
 // The messages a client sends, in order. Each line: what to send and what your server must answer.
 {"name":"initialize answered","expect":"initialize","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"course-check","version":"1.0.0"}}}}
 {"name":"notification gets no reply","expect":"silence","message":{"jsonrpc":"2.0","method":"notifications/initialized"}}

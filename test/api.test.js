@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
 import { resetDatabase, createUser, createClub, createEvent, startServer, signIn, closePool } from './helpers.js';
+import { createApp } from '../src/app.js';
 
 let server;
 let baseUrl;
@@ -356,4 +357,57 @@ test('AC-27: POST /api/auth/register with invalid email or short password answer
 
   const dbRes = await pool.query('SELECT * FROM users');
   assert.strictEqual(dbRes.rows.length, 0);
+});
+
+test('GET /api/auth/google answers 302 and sets session cookie', async () => {
+  const fakeGoogleClient = {
+    buildAuthUrl(state) { return 'https://google.test/auth?state=' + state; }
+  };
+  const appInstance = createApp({ googleClient: fakeGoogleClient });
+  const serverInstance = await startServer(appInstance);
+  
+  try {
+    const res = await fetch(`${serverInstance.baseUrl}/api/auth/google`, {
+      redirect: 'manual'
+    });
+
+    assert.strictEqual(res.status, 302);
+    const location = res.headers.get('location');
+    assert.ok(location.startsWith('https://google.test/auth?state='));
+    const setCookie = res.headers.get('set-cookie');
+    assert.ok(setCookie);
+  } finally {
+    await serverInstance.close();
+  }
+});
+
+test('AC-28: Google callback with wrong state answers 302 to /login?error=state', async () => {
+  await resetDatabase();
+  const fakeGoogleClient = {
+    buildAuthUrl(state) { return 'https://google.test/auth?state=' + state; }
+  };
+  const appInstance = createApp({ googleClient: fakeGoogleClient });
+  const serverInstance = await startServer(appInstance);
+  
+  try {
+    // 1. Get the session cookie from the first call
+    const res1 = await fetch(`${serverInstance.baseUrl}/api/auth/google`, {
+      redirect: 'manual'
+    });
+    const cookie = res1.headers.get('set-cookie');
+
+    // 2. Call callback with wrong state
+    const res2 = await fetch(`${serverInstance.baseUrl}/api/auth/google/callback?code=x&state=wrong`, {
+      headers: { Cookie: cookie },
+      redirect: 'manual'
+    });
+
+    assert.strictEqual(res2.status, 302);
+    assert.strictEqual(res2.headers.get('location'), '/login?error=state');
+
+    const dbRes = await pool.query('SELECT COUNT(*) FROM users');
+    assert.strictEqual(parseInt(dbRes.rows[0].count, 10), 0);
+  } finally {
+    await serverInstance.close();
+  }
 });

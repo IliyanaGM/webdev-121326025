@@ -55,9 +55,10 @@ export async function createEvent(clubId, { daysFromNow = 5, capacity = 10 } = {
   }
 }
 
-export async function startServer() {
+export async function startServer(customApp = null) {
+  const appToStart = customApp || app;
   return new Promise((resolve) => {
-    const server = app.listen(0, () => {
+    const server = appToStart.listen(0, () => {
       const { port } = server.address();
       const baseUrl = `http://localhost:${port}`;
       const close = () => {

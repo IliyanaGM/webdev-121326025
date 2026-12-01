@@ -33,8 +33,12 @@
       cursor: pointer;
       font-size: 0.9rem;
     }
-    button:hover {
+    button:hover:not(:disabled) {
       background: #0056b3;
+    }
+    button:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
     }
     .event-card {
       background: white;
@@ -66,6 +70,17 @@
       padding: 1rem;
       border-radius: 4px;
       margin-bottom: 1rem;
+    }
+    .event-error {
+      color: #dc3545;
+      font-size: 0.9rem;
+      margin-top: 0.75rem;
+    }
+    .action-area {
+      margin-top: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
     }
   </style>
 </head>
@@ -101,6 +116,7 @@
     async function loadEvents() {
       const container = document.getElementById('eventsContainer');
       const errorContainer = document.getElementById('errorContainer');
+      errorContainer.textContent = '';
 
       try {
         container.textContent = 'Loading events...';
@@ -120,42 +136,142 @@
 
         if (!events || events.length === 0) {
           container.className = 'state-message';
-          container.textContent = 'No upcoming events';
+          container.textContent = 'No upcoming events yet. Check back soon.';
           return;
         }
 
         container.className = '';
-        container.innerHTML = events.map(event => `
-          <div class="event-card" data-event-id="${event.id}">
-            <h3>${escapeHtml(event.title)}</h3>
-            <div class="meta">Date: ${new Date(event.date).toLocaleString()} | Place: ${escapeHtml(event.place)}</div>
-            <div>Free places: <strong>${event.freePlaces}</strong></div>
-          </div>
-        `).join('');
+        container.textContent = '';
+
+        events.forEach(event => {
+          const card = document.createElement('div');
+          card.className = 'event-card';
+          card.dataset.eventId = event.id;
+
+          const h3 = document.createElement('h3');
+          h3.textContent = event.title;
+          card.appendChild(h3);
+
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          meta.textContent = `Date: ${new Date(event.date).toLocaleString()} | Place: ${event.place}`;
+          card.appendChild(meta);
+
+          const freeDiv = document.createElement('div');
+          const freeStrong = document.createElement('strong');
+          freeStrong.textContent = event.freePlaces;
+          freeDiv.appendChild(document.createTextNode('Free places: '));
+          freeDiv.appendChild(freeStrong);
+          card.appendChild(freeDiv);
+
+          const actionArea = document.createElement('div');
+          actionArea.className = 'action-area';
+
+          const errorDiv = document.createElement('div');
+          errorDiv.className = 'event-error';
+
+          if (event.mySignUpId) {
+            const statusSpan = document.createElement('span');
+            statusSpan.textContent = 'You are signed up';
+            actionArea.appendChild(statusSpan);
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.textContent = 'Cancel';
+            cancelBtn.addEventListener('click', async () => {
+              cancelBtn.disabled = true;
+              cancelBtn.textContent = 'Cancelling…';
+              errorDiv.textContent = '';
+              try {
+                const cancelRes = await fetch(`/api/sign-ups/${event.mySignUpId}`, {
+                  method: 'DELETE'
+                });
+                if (cancelRes.status === 401) {
+                  window.location.href = '/login';
+                  return;
+                }
+                if (!cancelRes.ok) {
+                  const errData = await cancelRes.json().catch(() => ({}));
+                  errorDiv.textContent = errData.message || 'Could not cancel right now, please try again.';
+                  cancelBtn.disabled = false;
+                  cancelBtn.textContent = 'Cancel';
+                  return;
+                }
+                loadEvents();
+              } catch (err) {
+                errorDiv.textContent = 'Could not reach the server, please try again';
+                cancelBtn.disabled = false;
+                cancelBtn.textContent = 'Cancel';
+              }
+            });
+            actionArea.appendChild(cancelBtn);
+          } else if (event.freePlaces > 0) {
+            const signUpBtn = document.createElement('button');
+            signUpBtn.textContent = 'Sign up';
+            signUpBtn.addEventListener('click', async () => {
+              signUpBtn.disabled = true;
+              signUpBtn.textContent = 'Signing up…';
+              errorDiv.textContent = '';
+              try {
+                const signRes = await fetch(`/api/events/${event.id}/sign-ups`, {
+                  method: 'POST'
+                });
+                if (signRes.status === 401) {
+                  window.location.href = '/login';
+                  return;
+                }
+                if (!signRes.ok) {
+                  const errData = await signRes.json().catch(() => ({}));
+                  errorDiv.textContent = errData.message || 'Could not sign up right now, please try again.';
+                  signUpBtn.disabled = false;
+                  signUpBtn.textContent = 'Sign up';
+                  return;
+                }
+                loadEvents();
+              } catch (err) {
+                errorDiv.textContent = 'Could not reach the server, please try again';
+                signUpBtn.disabled = false;
+                signUpBtn.textContent = 'Sign up';
+              }
+            });
+            actionArea.appendChild(signUpBtn);
+          } else {
+            const noPlacesSpan = document.createElement('span');
+            noPlacesSpan.textContent = 'No places left';
+            actionArea.appendChild(noPlacesSpan);
+          }
+
+          card.appendChild(actionArea);
+          card.appendChild(errorDiv);
+          container.appendChild(card);
+        });
       } catch (err) {
         container.textContent = '';
-        errorContainer.innerHTML = `<div class="error-message">Could not load events. Please try again later.</div>`;
+        errorContainer.textContent = '';
+        const globalErr = document.createElement('div');
+        globalErr.className = 'error-message';
+        globalErr.textContent = 'Could not load events. Please try again later.';
+        errorContainer.appendChild(globalErr);
       }
-    }
-
-    function escapeHtml(str) {
-      return str.replace(/[&<>'"]/g,
-        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
-      );
     }
 
     document.getElementById('signOutBtn').addEventListener('click', async () => {
       const errorContainer = document.getElementById('errorContainer');
-      errorContainer.innerHTML = '';
+      errorContainer.textContent = '';
       try {
         const res = await fetch('/api/auth/logout', { method: 'POST' });
         if (res.ok) {
-          window.location.href = '/login';
+          window.location.href = `/login`;
           return;
         }
-        errorContainer.innerHTML = '<div class="error-message">Could not sign out, please try again.</div>';
+        const errDiv = document.createElement('div');
+        errDiv.className = 'error-message';
+        errDiv.textContent = 'Could not sign out, please try again.';
+        errorContainer.appendChild(errDiv);
       } catch (err) {
-        errorContainer.innerHTML = '<div class="error-message">Could not sign out, please check your connection and try again.</div>';
+        const errDiv = document.createElement('div');
+        errDiv.className = 'error-message';
+        errDiv.textContent = 'Could not sign out, please check your connection and try again.';
+        errorContainer.appendChild(errDiv);
       }
     });
 

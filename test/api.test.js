@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
-import { resetDatabase, createUser, createClub, createEvent, startServer, signIn, closePool } from './helpers.js';
+import { resetDatabase, createUser, createClub, createEvent, startServer, signIn, closePool, makeOrganizer } from './helpers.js';
 import { createApp } from '../src/app.js';
 
 let server;
@@ -365,7 +365,7 @@ test('GET /api/auth/google answers 302 and sets session cookie', async () => {
   };
   const appInstance = createApp({ googleClient: fakeGoogleClient });
   const serverInstance = await startServer(appInstance);
-  
+
   try {
     const res = await fetch(`${serverInstance.baseUrl}/api/auth/google`, {
       redirect: 'manual'
@@ -388,7 +388,7 @@ test('AC-28: Google callback with wrong state answers 302 to /login?error=state'
   };
   const appInstance = createApp({ googleClient: fakeGoogleClient });
   const serverInstance = await startServer(appInstance);
-  
+
   try {
     // 1. Get the session cookie from the first call
     const res1 = await fetch(`${serverInstance.baseUrl}/api/auth/google`, {
@@ -490,4 +490,424 @@ test('AC-29: Google callback with unverified email belonging to existing account
   } finally {
     await serverInstance.close();
   }
+});
+
+test('AC-6: org1 POST /api/events with clubId of club1 answers 201, returns event with id and club_id, and adds row in events', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const org1User = await createUser('org1@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org1User.id, club1.id);
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+
+  const countBefore = await pool.query('SELECT COUNT(*) FROM events');
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+
+  const res = await fetch(`${baseUrl}/api/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg1 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: 'New Event',
+      description: 'Desc',
+      eventDate,
+      place: 'Auditorium',
+      capacity: 10
+    })
+  });
+
+  assert.strictEqual(res.status, 201);
+  const data = await res.json();
+  assert.ok(data.event);
+  assert.ok(data.event.id);
+  assert.strictEqual(data.event.club_id, club1.id);
+
+  const countAfter = await pool.query('SELECT COUNT(*) FROM events');
+  assert.strictEqual(Number(countAfter.rows[0].count), Number(countBefore.rows[0].count) + 1);
+});
+
+test('AC-8: member POST /api/events answers 403 NotClubOrganizer and adds no new row', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const memberUser = await createUser('member@example.com', 'member', 'Password123!');
+  const cookieMember = await signIn(baseUrl, 'member@example.com', 'Password123!');
+
+  const countBefore = await pool.query('SELECT COUNT(*) FROM events');
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+
+  const res = await fetch(`${baseUrl}/api/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieMember },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: 'New Event',
+      description: 'Desc',
+      eventDate,
+      place: 'Auditorium',
+      capacity: 10
+    })
+  });
+
+  assert.strictEqual(res.status, 403);
+  const data = await res.json();
+  assert.strictEqual(data.error, 'NotClubOrganizer');
+
+  const countAfter = await pool.query('SELECT COUNT(*) FROM events');
+  assert.strictEqual(Number(countAfter.rows[0].count), Number(countBefore.rows[0].count));
+});
+
+test('AC-7: org1 PUT /api/events/:id with a new place answers 200 { event } and updates the place in database', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const org1User = await createUser('org1@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org1User.id, club1.id);
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+
+  const res = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg1 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: event.title,
+      description: event.description,
+      eventDate,
+      place: 'Updated Place',
+      capacity: event.capacity
+    })
+  });
+
+  assert.strictEqual(res.status, 200);
+  const data = await res.json();
+  assert.ok(data.event);
+  assert.strictEqual(data.event.place, 'Updated Place');
+
+  const dbRes = await pool.query('SELECT * FROM events WHERE id = $1', [event.id]);
+  assert.strictEqual(dbRes.rows[0].place, 'Updated Place');
+});
+
+test('AC-9: one member signed up; org1 GET /api/events/:id/sign-ups answers 200 { signUps: [{ name }] } length 1; member answers 403 NotClubOrganizer', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const org1User = await createUser('org1@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org1User.id, club1.id);
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+
+  const memberUser = await createUser('member@example.com', 'member', 'Password123!');
+  const cookieMember = await signIn(baseUrl, 'member@example.com', 'Password123!');
+
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  await pool.query('INSERT INTO sign_ups (user_id, event_id) VALUES ($1, $2)', [memberUser.id, event.id]);
+
+  // org1 GET sign-ups
+  const resOrg1 = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    headers: { Cookie: cookieOrg1 }
+  });
+  assert.strictEqual(resOrg1.status, 200);
+  const dataOrg1 = await resOrg1.json();
+  assert.ok(Array.isArray(dataOrg1.signUps));
+  assert.strictEqual(dataOrg1.signUps.length, 1);
+  assert.strictEqual(dataOrg1.signUps[0].name, memberUser.name);
+
+  // member GET sign-ups -> 403 NotClubOrganizer
+  const resMember = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    headers: { Cookie: cookieMember }
+  });
+  assert.strictEqual(resMember.status, 403);
+  const dataMember = await resMember.json();
+  assert.strictEqual(dataMember.error, 'NotClubOrganizer');
+});
+
+test('AC-30: org1 POST with an empty title answers 422 InvalidEventInput; org1 PUT with capacity 0 answers 422 InvalidEventInput; no new row and capacity unchanged', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const org1User = await createUser('org1@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org1User.id, club1.id);
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+
+  const countBefore = await pool.query('SELECT COUNT(*) FROM events');
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+
+  // POST with title '' -> 422
+  const resPost = await fetch(`${baseUrl}/api/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg1 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: '',
+      description: 'Desc',
+      eventDate,
+      place: 'Place',
+      capacity: 10
+    })
+  });
+  assert.strictEqual(resPost.status, 422);
+  const dataPost = await resPost.json();
+  assert.strictEqual(dataPost.error, 'InvalidEventInput');
+
+  const countAfter = await pool.query('SELECT COUNT(*) FROM events');
+  assert.strictEqual(Number(countAfter.rows[0].count), Number(countBefore.rows[0].count));
+
+  // Create event for PUT test
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+
+  // PUT with capacity 0 -> 422
+  const resPut = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg1 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: event.title,
+      description: event.description,
+      eventDate,
+      place: event.place,
+      capacity: 0
+    })
+  });
+  assert.strictEqual(resPut.status, 422);
+  const dataPut = await resPut.json();
+  assert.strictEqual(dataPut.error, 'InvalidEventInput');
+
+  const dbRes = await pool.query('SELECT capacity FROM events WHERE id = $1', [event.id]);
+  assert.strictEqual(dbRes.rows[0].capacity, 10);
+});
+
+test('AC-31: org2 POST for club1, PUT and GET sign-ups on a club1 event answers 403 NotClubOrganizer; no new row, place unchanged', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const org2User = await createUser('org2@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org2User.id, club2.id);
+  const cookieOrg2 = await signIn(baseUrl, 'org2@example.com', 'Password123!');
+
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+  const countBefore = await pool.query('SELECT COUNT(*) FROM events');
+
+  // 1. org2 POST for club1 -> 403 NotClubOrganizer
+  const resPost = await fetch(`${baseUrl}/api/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg2 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: 'Org2 Event',
+      description: 'Desc',
+      eventDate,
+      place: 'Place',
+      capacity: 10
+    })
+  });
+  assert.strictEqual(resPost.status, 403);
+  const dataPost = await resPost.json();
+  assert.strictEqual(dataPost.error, 'NotClubOrganizer');
+
+  const countAfter = await pool.query('SELECT COUNT(*) FROM events');
+  assert.strictEqual(Number(countAfter.rows[0].count), Number(countBefore.rows[0].count));
+
+  // 2. org2 PUT on club1 event -> 403 NotClubOrganizer
+  const resPut = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg2 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: event.title,
+      description: event.description,
+      eventDate,
+      place: 'Changed Place',
+      capacity: event.capacity
+    })
+  });
+  assert.strictEqual(resPut.status, 403);
+  const dataPut = await resPut.json();
+  assert.strictEqual(dataPut.error, 'NotClubOrganizer');
+
+  let dbEvent = await pool.query('SELECT place FROM events WHERE id = $1', [event.id]);
+  assert.strictEqual(dbEvent.rows[0].place, event.place);
+
+  // 3. org2 GET sign-ups on club1 event -> 403 NotClubOrganizer
+  const resGet = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    headers: { Cookie: cookieOrg2 }
+  });
+  assert.strictEqual(resGet.status, 403);
+  const dataGet = await resGet.json();
+  assert.strictEqual(dataGet.error, 'NotClubOrganizer');
+});
+
+test('AC-32: org1 PUT and GET sign-ups for id 999999 and for "abc" answers 404 with error EventNotFound', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const org1User = await createUser('org1@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org1User.id, club1.id);
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+
+  // PUT id 999999
+  const resPut99 = await fetch(`${baseUrl}/api/events/999999`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg1 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: 'Title',
+      description: 'Desc',
+      eventDate,
+      place: 'Place',
+      capacity: 10
+    })
+  });
+  assert.strictEqual(resPut99.status, 404);
+  const dataPut99 = await resPut99.json();
+  assert.strictEqual(dataPut99.error, 'EventNotFound');
+
+  // GET sign-ups id 999999
+  const resGet99 = await fetch(`${baseUrl}/api/events/999999/sign-ups`, {
+    headers: { Cookie: cookieOrg1 }
+  });
+  assert.strictEqual(resGet99.status, 404);
+  const dataGet99 = await resGet99.json();
+  assert.strictEqual(dataGet99.error, 'EventNotFound');
+
+  // PUT id "abc"
+  const resPutAbc = await fetch(`${baseUrl}/api/events/abc`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg1 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: 'Title',
+      description: 'Desc',
+      eventDate,
+      place: 'Place',
+      capacity: 10
+    })
+  });
+  assert.strictEqual(resPutAbc.status, 404);
+  const dataPutAbc = await resPutAbc.json();
+  assert.strictEqual(dataPutAbc.error, 'EventNotFound');
+
+  // GET sign-ups id "abc"
+  const resGetAbc = await fetch(`${baseUrl}/api/events/abc/sign-ups`, {
+    headers: { Cookie: cookieOrg1 }
+  });
+  assert.strictEqual(resGetAbc.status, 404);
+  const dataGetAbc = await resGetAbc.json();
+  assert.strictEqual(dataGetAbc.error, 'EventNotFound');
+});
+
+test('AC-33: event capacity 5, two members signed up; org1 PUT with capacity 1 -> 409 CapacityBelowSignUps; capacity still 5', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const org1User = await createUser('org1@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org1User.id, club1.id);
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+
+  const member1 = await createUser('m1@example.com', 'member', 'Password123!');
+  const member2 = await createUser('m2@example.com', 'member', 'Password123!');
+
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+  await pool.query('INSERT INTO sign_ups (user_id, event_id) VALUES ($1, $2), ($3, $4)', [member1.id, event.id, member2.id, event.id]);
+
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+  const res = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg1 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: event.title,
+      description: event.description,
+      eventDate,
+      place: event.place,
+      capacity: 1
+    })
+  });
+
+  assert.strictEqual(res.status, 409);
+  const data = await res.json();
+  assert.strictEqual(data.error, 'CapacityBelowSignUps');
+
+  const dbRes = await pool.query('SELECT capacity FROM events WHERE id = $1', [event.id]);
+  assert.strictEqual(dbRes.rows[0].capacity, 5);
+});
+
+test('AC-34: event 2 days in the past; org1 PUT with valid data -> 409 EventInPast; row does not change', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const org1User = await createUser('org1@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org1User.id, club1.id);
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+
+  const event = await createEvent(club1.id, { daysFromNow: -2, capacity: 5 });
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+
+  const res = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieOrg1 },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: 'New Title',
+      description: event.description,
+      eventDate,
+      place: event.place,
+      capacity: event.capacity
+    })
+  });
+
+  assert.strictEqual(res.status, 409);
+  const data = await res.json();
+  assert.strictEqual(data.error, 'EventInPast');
+
+  const dbRes = await pool.query('SELECT title FROM events WHERE id = $1', [event.id]);
+  assert.strictEqual(dbRes.rows[0].title, event.title);
+});
+
+test('AC-35: no cookie: POST, PUT and GET sign-ups -> all 401; no new row, place unchanged', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+  const eventDate = new Date(Date.now() + 86400000 * 5).toISOString();
+  const countBefore = await pool.query('SELECT COUNT(*) FROM events');
+
+  // 1. POST without cookie -> 401
+  const resPost = await fetch(`${baseUrl}/api/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: 'Title',
+      description: 'Desc',
+      eventDate,
+      place: 'Place',
+      capacity: 10
+    })
+  });
+  assert.strictEqual(resPost.status, 401);
+
+  const countAfter = await pool.query('SELECT COUNT(*) FROM events');
+  assert.strictEqual(Number(countAfter.rows[0].count), Number(countBefore.rows[0].count));
+
+  // 2. PUT without cookie -> 401
+  const resPut = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clubId: club1.id,
+      title: event.title,
+      description: event.description,
+      eventDate,
+      place: 'Changed Place',
+      capacity: event.capacity
+    })
+  });
+  assert.strictEqual(resPut.status, 401);
+
+  let dbEvent = await pool.query('SELECT place FROM events WHERE id = $1', [event.id]);
+  assert.strictEqual(dbEvent.rows[0].place, event.place);
+
+  // 3. GET sign-ups without cookie -> 401
+  const resGet = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`);
+  assert.strictEqual(resGet.status, 401);
 });

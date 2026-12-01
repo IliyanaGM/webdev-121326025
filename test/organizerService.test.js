@@ -159,3 +159,47 @@ test('AC-9: the organizer sees the names of signed-up members; a member gets Not
   assert.ok(list[0].name.length > 0);
   await rejectsWith(() => listSignUpsForEvent(member.id, event.id), 'NotClubOrganizer');
 });
+
+import { getEvent, listMyClubs } from '../src/services/eventService.js';
+
+test('AC-9: getEvent for an organizer returns canManage true and event details with signUpCount and freePlaces', async () => {
+  const { club1, org1, member } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  await signUp(event.id, member.id);
+  const result = await getEvent(org1.id, event.id);
+  assert.strictEqual(result.canManage, true);
+  assert.strictEqual(result.event.id, event.id);
+  assert.strictEqual(result.event.title, event.title);
+  assert.strictEqual(result.event.description, event.description);
+  assert.ok(result.event.event_date);
+  assert.strictEqual(result.event.place, event.place);
+  assert.strictEqual(result.event.capacity, event.capacity);
+  assert.strictEqual(result.event.signUpCount, 1);
+  assert.strictEqual(result.event.freePlaces, 9);
+});
+
+test('AC-9: getEvent for a member returns canManage false and event details', async () => {
+  const { club1, member } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  const result = await getEvent(member.id, event.id);
+  assert.strictEqual(result.canManage, false);
+  assert.strictEqual(result.event.id, event.id);
+  assert.strictEqual(typeof result.event.signUpCount, 'number');
+  assert.strictEqual(typeof result.event.freePlaces, 'number');
+});
+
+test('AC-9: getEvent for id 999999 and "abc" throws EventNotFound', async () => {
+  const { org1 } = await setup();
+  for (const id of [999999, 'abc']) {
+    await rejectsWith(() => getEvent(org1.id, id), 'EventNotFound');
+  }
+});
+
+test('AC-9: listMyClubs returns organizing clubs for organizer and empty array for member', async () => {
+  const { club1, org1, member } = await setup();
+  const orgClubs = await listMyClubs(org1.id);
+  assert.deepStrictEqual(orgClubs, [{ id: club1.id, name: club1.name }]);
+
+  const memberClubs = await listMyClubs(member.id);
+  assert.deepStrictEqual(memberClubs, []);
+});

@@ -911,3 +911,89 @@ test('AC-35: no cookie: POST, PUT and GET sign-ups -> all 401; no new row, place
   const resGet = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`);
   assert.strictEqual(resGet.status, 401);
 });
+
+test('AC-9: GET /api/events/:id as organizer (200 canManage true), member (200 canManage false), 999999 (404 EventNotFound), no cookie (401)', async () => {
+  await resetDatabase();
+  const club = await createClub('Club Test');
+  const org = await createUser('orgac9@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org.id, club.id);
+  const member = await createUser('memac9@example.com', 'member', 'Password123!');
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 10 });
+
+  const { baseUrl, close } = await startServer();
+  try {
+    const orgCookie = await signIn(baseUrl, 'orgac9@example.com', 'Password123!');
+    const memCookie = await signIn(baseUrl, 'memAC9@example.com', 'Password123!');
+
+    // As organizer -> 200 { event, canManage: true }
+    const resOrg = await fetch(`${baseUrl}/api/events/${event.id}`, {
+      headers: { Cookie: orgCookie }
+    });
+    assert.strictEqual(resOrg.status, 200);
+    const dataOrg = await resOrg.json();
+    assert.strictEqual(dataOrg.canManage, true);
+    assert.strictEqual(dataOrg.event.id, event.id);
+    assert.strictEqual(typeof dataOrg.event.signUpCount, 'number');
+    assert.strictEqual(typeof dataOrg.event.freePlaces, 'number');
+
+    // As member -> 200 with canManage false
+    const resMem = await fetch(`${baseUrl}/api/events/${event.id}`, {
+      headers: { Cookie: memCookie }
+    });
+    assert.strictEqual(resMem.status, 200);
+    const dataMem = await resMem.json();
+    assert.strictEqual(dataMem.canManage, false);
+    assert.strictEqual(dataMem.event.id, event.id);
+
+    // id 999999 -> 404 EventNotFound
+    const res404 = await fetch(`${baseUrl}/api/events/999999`, {
+      headers: { Cookie: orgCookie }
+    });
+    assert.strictEqual(res404.status, 404);
+    const data404 = await res404.json();
+    assert.strictEqual(data404.error, 'EventNotFound');
+
+    // no cookie -> 401
+    const res401 = await fetch(`${baseUrl}/api/events/${event.id}`);
+    assert.strictEqual(res401.status, 401);
+  } finally {
+    await close();
+  }
+});
+
+test('AC-9: GET /api/me/clubs as organizer (200 clubs with their club only), member (200 clubs []), no cookie (401)', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const org = await createUser('orgclubs@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org.id, club1.id);
+  const member = await createUser('memclubs@example.com', 'member', 'Password123!');
+
+  const { baseUrl, close } = await startServer();
+  try {
+    const orgCookie = await signIn(baseUrl, 'orgClubs@example.com', 'Password123!');
+    const memCookie = await signIn(baseUrl, 'memClubs@example.com', 'Password123!');
+
+    // As organizer -> 200 { clubs: [{ id, name }] } with their club only
+    const resOrg = await fetch(`${baseUrl}/api/me/clubs`, {
+      headers: { Cookie: orgCookie }
+    });
+    assert.strictEqual(resOrg.status, 200);
+    const dataOrg = await resOrg.json();
+    assert.deepStrictEqual(dataOrg.clubs, [{ id: club1.id, name: club1.name }]);
+
+    // As member -> 200 { clubs: [] }
+    const resMem = await fetch(`${baseUrl}/api/me/clubs`, {
+      headers: { Cookie: memCookie }
+    });
+    assert.strictEqual(resMem.status, 200);
+    const dataMem = await resMem.json();
+    assert.deepStrictEqual(dataMem.clubs, []);
+
+    // no cookie -> 401
+    const res401 = await fetch(`${baseUrl}/api/me/clubs`);
+    assert.strictEqual(res401.status, 401);
+  } finally {
+    await close();
+  }
+});

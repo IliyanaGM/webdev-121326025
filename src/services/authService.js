@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
-import { findUserByEmail, findUserById, createUser } from '../data/userRepository.js';
-import { InvalidEmail, WeakPassword, EmailAlreadyExists } from './errors.js';
+import { findUserByEmail, findUserById, createUser, findUserByGoogleId, updateUserGoogleId } from '../data/userRepository.js';
+import { InvalidEmail, WeakPassword, EmailAlreadyExists, UnverifiedEmailTaken, GoogleAuthError } from './errors.js';
 
 export async function authenticateUser(email, password) {
   if (!email || !password) {
@@ -68,5 +68,50 @@ export async function registerUser({ email, password, name }) {
   }
 
   const { password_hash, ...safeUser } = user;
+  return safeUser;
+}
+
+
+export async function signInWithGoogle(code, googleClient) {
+  let profile;
+  try {
+    profile = await googleClient.getProfile(code);
+  } catch (err) {
+    throw new GoogleAuthError();
+  }
+
+  if (!profile || !profile.sub || !profile.email) {
+    throw new GoogleAuthError();
+  }
+
+  const normalizedEmail = profile.email.trim().toLowerCase();
+
+  const userByGoogleId = await findUserByGoogleId(profile.sub);
+  if (userByGoogleId) {
+    const { password_hash, ...safeUser } = userByGoogleId;
+    return safeUser;
+  }
+
+  const userByEmail = await findUserByEmail(normalizedEmail);
+  if (userByEmail) {
+    if (profile.emailVerified) {
+      const updatedUser = await updateUserGoogleId(userByEmail.id, profile.sub);
+      const { password_hash, ...safeUser } = updatedUser;
+      return safeUser;
+    } else {
+      throw new UnverifiedEmailTaken();
+    }
+  }
+
+  const userName = profile.name || normalizedEmail.split('@')[0];
+  const newUser = await createUser({
+    email: normalizedEmail,
+    passwordHash: null,
+    name: userName,
+    role: 'member',
+    googleId: profile.sub,
+  });
+
+  const { password_hash, ...safeUser } = newUser;
   return safeUser;
 }

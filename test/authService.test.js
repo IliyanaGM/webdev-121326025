@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
-import { resetDatabase, closePool } from './helpers.js';
+import { resetDatabase, closePool, createClub, createEvent } from './helpers.js';
 import * as authService from '../src/services/authService.js';
-import { EmailAlreadyExists, InvalidEmail, WeakPassword } from '../src/services/errors.js';
+import * as eventService from '../src/services/eventService.js';
+import { EmailAlreadyExists, InvalidEmail, WeakPassword, UnverifiedEmailTaken, GoogleAuthError } from '../src/services/errors.js';
 
 test.before(async () => {
   await resetDatabase();
@@ -56,4 +57,111 @@ test('AC-27: registerUser throws InvalidEmail for invalid e-mail and WeakPasswor
 
   const dbRes = await pool.query('SELECT * FROM users');
   assert.strictEqual(dbRes.rows.length, 0);
+});
+
+test('AC-19: new verified profile creates user with google_id and no password; second call returns same user', async () => {
+  await resetDatabase();
+  const fakeClient = {
+    async getProfile(code) {
+      return { sub: 'google-sub-123', email: 'google@example.com', emailVerified: true, name: 'Google User' };
+    }
+  };
+
+  const user1 = await authService.signInWithGoogle('code1', fakeClient);
+  assert.ok(user1);
+  assert.strictEqual(user1.email, 'google@example.com');
+  assert.strictEqual(user1.name, 'Google User');
+
+  const dbRes = await pool.query('SELECT * FROM users WHERE google_id = $1', ['google-sub-123']);
+  assert.strictEqual(dbRes.rows.length, 1);
+  assert.strictEqual(dbRes.rows[0].password_hash, null);
+
+  const user2 = await authService.signInWithGoogle('code2', fakeClient);
+  assert.strictEqual(user2.id, user1.id);
+
+  const countRes = await pool.query('SELECT COUNT(*) FROM users');
+  assert.strictEqual(parseInt(countRes.rows[0].count, 10), 1);
+});
+
+test('AC-10: Google sign-in links existing account with same verified e-mail (case-insensitive) and keeps sign-ups', async () => {
+  await resetDatabase();
+  const regUser = await authService.registerUser({ email: 'alice@example.com', password: 'Password123!' });
+
+  const club = await createClub();
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+  await eventService.signUpForEvent(regUser.id, event.id);
+
+  const fakeClient = {
+    async getProfile(code) {
+      return { sub: 'google-sub-alice', email: 'ALICE@EXAMPLE.COM', emailVerified: true, name: 'Alice Google' };
+    }
+  };
+
+  const googleUser = await authService.signInWithGoogle('code-alice', fakeClient);
+  assert.strictEqual(googleUser.id, regUser.id);
+
+  const dbRes = await pool.query('SELECT * FROM users WHERE id = $1', [regUser.id]);
+  assert.strictEqual(dbRes.rows[0].google_id, 'google-sub-alice');
+
+  const upcoming = await eventService.getUpcomingEvents(googleUser.id);
+  const myEvent = upcoming.find(e => e.id === event.id);
+  assert.ok(myEvent.mySignUpId);
+});
+
+test('AC-29: signInWithGoogle with unverified email belonging to existing account throws UnverifiedEmailTaken and does not link', async () => {
+  await resetDatabase();
+  await authService.registerUser({ email: 'alice@example.com', password: 'Password123!' });
+
+  const fakeClient = {
+    async getProfile(code) {
+      return { sub: 'google-sub-evil', email: 'alice@example.com', emailVerified: false, name: 'Evil' };
+    }
+  };
+
+  await assert.rejects(
+    async () => {
+      await authService.signInWithGoogle('code-evil', fakeClient);
+    },
+    UnverifiedEmailTaken
+  );
+
+  const dbRes = await pool.query('SELECT google_id FROM users WHERE email = $1', ['alice@example.com']);
+  assert.strictEqual(dbRes.rows[0].google_id, null);
+
+  const countRes = await pool.query('SELECT COUNT(*) FROM users WHERE google_id IS NOT NULL');
+  assert.strictEqual(parseInt(countRes.rows[0].count, 10), 0);
+});
+
+test('signInWithGoogle throws GoogleAuthError when client getProfile throws', async () => {
+  await resetDatabase();
+  const fakeClient = {
+    async getProfile(code) {
+      throw new Error('Network failure');
+    }
+  };
+
+  await assert.rejects(
+    async () => {
+      await authService.signInWithGoogle('bad-code', fakeClient);
+    },
+    GoogleAuthError
+  );
+});
+
+test('account created through Google has no password: authenticateUser throws Wrong e-mail or password', async () => {
+  await resetDatabase();
+  const fakeClient = {
+    async getProfile(code) {
+      return { sub: 'google-sub-nopass', email: 'nopass@example.com', emailVerified: true, name: 'No Pass' };
+    }
+  };
+
+  await authService.signInWithGoogle('code-nopass', fakeClient);
+
+  await assert.rejects(
+    async () => {
+      await authService.authenticateUser('nopass@example.com', 'AnyPassword123!');
+    },
+    /Wrong e-mail or password/
+  );
 });

@@ -149,7 +149,12 @@
           card.dataset.eventId = event.id;
 
           const h3 = document.createElement('h3');
-          h3.textContent = event.title;
+          const titleLink = document.createElement('a');
+          titleLink.href = `/events/${event.id}`;
+          titleLink.textContent = event.title;
+          titleLink.style.color = 'inherit';
+          titleLink.style.textDecoration = 'none';
+          h3.appendChild(titleLink);
           card.appendChild(h3);
 
           const meta = document.createElement('div');

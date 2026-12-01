@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Details - Club Events</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem;
+      background: #f8f9fa;
+      color: #333;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid #dee2e6;
+      padding-bottom: 1rem;
+    }
+    .user-info {
+      font-weight: 500;
+    }
+    button, .btn {
+      background: #007bff;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      text-decoration: none;
+      display: inline-block;
+    }
+    button:hover:not(:disabled), .btn:hover {
+      background: #0056b3;
+    }
+    .event-detail {
+      background: white;
+      border: 1px solid #dee2e6;
+      border-radius: 6px;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+    .event-detail h2 {
+      margin-top: 0;
+      color: #007bff;
+    }
+    .meta {
+      color: #6c757d;
+      font-size: 0.95rem;
+      margin-bottom: 1rem;
+    }
+    .description {
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .sign-ups-section {
+      margin-top: 2rem;
+      border-top: 1px solid #dee2e6;
+      padding-top: 1.5rem;
+    }
+    .sign-ups-section h3 {
+      margin-top: 0;
+      font-size: 1.2rem;
+      color: #333;
+    }
+    .sign-ups-list {
+      list-style-type: disc;
+      padding-left: 1.5rem;
+      margin: 0.5rem 0;
+    }
+    .state-message {
+      text-align: center;
+      padding: 3rem;
+      color: #6c757d;
+      font-size: 1.1rem;
+    }
+    .error-message {
+      color: #dc3545;
+      background: #f8d7da;
+      border: 1px solid #f5c6cb;
+      padding: 1rem;
+      border-radius: 4px;
+      margin-bottom: 1rem;
+    }
+    .back-link {
+      display: inline-block;
+      margin-top: 1rem;
+      color: #007bff;
+      text-decoration: none;
+    }
+    .back-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Club Events</h1>
+    <div>
+      <span class="user-info" id="userName">Loading user...</span>
+      <button id="signOutBtn" style="margin-left: 1rem;">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="errorContainer"></div>
+    <div id="eventContainer" class="state-message">Loading…</div>
+  </main>
+
+  <script>
+    async function loadUser() {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById('userName').textContent = data.user.name || data.user.email;
+        } else {
+          document.getElementById('userName').textContent = '';
+        }
+      } catch (err) {
+        console.error('Failed to load user:', err);
+      }
+    }
+
+    async function loadEvent() {
+      const container = document.getElementById('eventContainer');
+      const errorContainer = document.getElementById('errorContainer');
+      errorContainer.textContent = '';
+
+      const pathParts = location.pathname.split('/').filter(Boolean);
+      const eventId = pathParts[1];
+
+      try {
+        container.textContent = 'Loading…';
+        container.className = 'state-message';
+
+        const res = await fetch(`/api/events/${eventId}`);
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        if (res.status === 404) {
+          container.className = 'state-message';
+          container.textContent = 'This event does not exist';
+          const backDiv = document.createElement('div');
+          const backA = document.createElement('a');
+          backA.href = '/events';
+          backA.className = 'back-link';
+          backA.textContent = 'Back to events';
+          backDiv.appendChild(backA);
+          container.appendChild(backDiv);
+          return;
+        }
+        if (!res.ok) {
+          throw new Error('Failed to fetch event');
+        }
+
+        const data = await res.json();
+        const event = data.event;
+        const canManage = data.canManage;
+
+        container.className = '';
+        container.textContent = '';
+
+        const card = document.createElement('div');
+        card.className = 'event-detail';
+
+        const h2 = document.createElement('h2');
+        h2.textContent = event.title;
+        card.appendChild(h2);
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = `Date: ${new Date(event.event_date).toLocaleString()} | Place: ${event.place}`;
+        card.appendChild(meta);
+
+        if (event.description) {
+          const desc = document.createElement('div');
+          desc.className = 'description';
+          desc.textContent = event.description;
+          card.appendChild(desc);
+        }
+
+        const placesDiv = document.createElement('div');
+        const placesStrong = document.createElement('strong');
+        placesStrong.textContent = `${event.freePlaces} of ${event.capacity} places free`;
+        placesDiv.appendChild(placesStrong);
+        card.appendChild(placesDiv);
+
+        if (canManage) {
+          const actionArea = document.createElement('div');
+          actionArea.style.marginTop = '1.5rem';
+          actionArea.style.display = 'flex';
+          actionArea.style.gap = '1rem';
+
+          const editBtn = document.createElement('a');
+          editBtn.href = `/events/${event.id}/edit`;
+          editBtn.className = 'btn';
+          editBtn.textContent = 'Edit';
+          actionArea.appendChild(editBtn);
+
+          card.appendChild(actionArea);
+
+          const signUpsSection = document.createElement('div');
+          signUpsSection.className = 'sign-ups-section';
+
+          const signUpsH3 = document.createElement('h3');
+          signUpsH3.textContent = 'Who is coming';
+          signUpsSection.appendChild(signUpsH3);
+
+          const signUpsListContainer = document.createElement('div');
+          signUpsListContainer.textContent = 'Loading sign-ups…';
+          signUpsSection.appendChild(signUpsListContainer);
+          card.appendChild(signUpsSection);
+
+          // Fetch sign ups
+          fetch(`/api/events/${event.id}/sign-ups`)
+            .then(async (signRes) => {
+              if (signRes.status === 401) {
+                window.location.href = '/login';
+                return;
+              }
+              if (!signRes.ok) {
+                signUpsListContainer.textContent = 'Could not load sign-ups.';
+                return;
+              }
+              const signData = await signRes.json();
+              const signUps = signData.signUps;
+
+              signUpsListContainer.textContent = '';
+              if (!signUps || signUps.length === 0) {
+                const p = document.createElement('p');
+                p.textContent = 'Nobody has signed up yet';
+                signUpsListContainer.appendChild(p);
+              } else {
+                const ul = document.createElement('ul');
+                ul.className = 'sign-ups-list';
+                signUps.forEach(signUp => {
+                  const li = document.createElement('li');
+                  li.textContent = signUp.name;
+                  ul.appendChild(li);
+                });
+                signUpsListContainer.appendChild(ul);
+              }
+            })
+            .catch(() => {
+              signUpsListContainer.textContent = 'Could not load sign-ups.';
+            });
+        }
+
+        container.appendChild(card);
+
+        const backLink = document.createElement('a');
+        backLink.href = '/events';
+        backLink.className = 'back-link';
+        backLink.textContent = 'Back to events';
+        container.appendChild(backLink);
+
+      } catch (err) {
+        container.textContent = '';
+        const globalErr = document.createElement('div');
+        globalErr.className = 'error-message';
+        globalErr.textContent = 'Could not load the event, please try again';
+        errorContainer.appendChild(globalErr);
+
+        const backLink = document.createElement('a');
+        backLink.href = '/events';
+        backLink.className = 'back-link';
+        backLink.textContent = 'Back to events';
+        container.appendChild(backLink);
+      }
+    }
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      const errorContainer = document.getElementById('errorContainer');
+      errorContainer.textContent = '';
+      try {
+        const res = await fetch('/api/auth/logout', { method: 'POST' });
+        if (res.ok) {
+          window.location.href = `/login`;
+          return;
+        }
+        const errDiv = document.createElement('div');
+        errDiv.className = 'error-message';
+        errDiv.textContent = 'Could not sign out, please try again.';
+        errorContainer.appendChild(errDiv);
+      } catch (err) {
+        const errDiv = document.createElement('div');
+        errDiv.className = 'error-message';
+        errDiv.textContent = 'Could not sign out, please check your connection and try again.';
+        errorContainer.appendChild(errDiv);
+      }
+    });
+
+    loadUser();
+    loadEvent();
+  </script>
+</body>
+</html>

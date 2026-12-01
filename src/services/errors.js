@@ -39,3 +39,45 @@ export class NotOwner extends Error {
     this.name = 'NotOwner';
   }
 }
+
+export class InvalidEmail extends Error {
+  constructor(message = 'Invalid e-mail') {
+    super(message);
+    this.name = 'InvalidEmail';
+  }
+}
+
+export class WeakPassword extends Error {
+  constructor(message = 'Password must be at least 8 characters') {
+    super(message);
+    this.name = 'WeakPassword';
+  }
+}
+
+export class EmailAlreadyExists extends Error {
+  constructor(message = 'This e-mail already has an account') {
+    super(message);
+    this.name = 'EmailAlreadyExists';
+  }
+}
+
+export class InvalidState extends Error {
+  constructor(message = 'Sign-in with Google failed, please try again') {
+    super(message);
+    this.name = 'InvalidState';
+  }
+}
+
+export class UnverifiedEmailTaken extends Error {
+  constructor(message = 'Sign in with your password for this e-mail') {
+    super(message);
+    this.name = 'UnverifiedEmailTaken';
+  }
+}
+
+export class GoogleAuthError extends Error {
+  constructor(message = 'Sign-in with Google failed, please try again') {
+    super(message);
+    this.name = 'GoogleAuthError';
+  }
+}

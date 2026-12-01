@@ -33,6 +33,27 @@ export async function findUpcomingEventsWithUserSignUps(userId, client = pool) {
   return result.rows;
 }
 
+export async function findEventWithSignUpCount(eventId, client = pool) {
+  const query = `
+    SELECT
+      e.id,
+      e.club_id,
+      e.title,
+      e.description,
+      e.event_date,
+      e.place,
+      e.capacity,
+      COUNT(s.id)::int AS sign_up_count
+    FROM events e
+    LEFT JOIN sign_ups s ON e.id = s.event_id
+    WHERE e.id = $1
+    GROUP BY e.id;
+  `;
+  const result = await client.query(query, [eventId]);
+  if (result.rows.length === 0) return undefined;
+  return result.rows[0];
+}
+
 export async function insertEvent({ clubId, title, description, eventDate, place, capacity }, client = pool) {
   const query = `
     INSERT INTO events (club_id, title, description, event_date, place, capacity)

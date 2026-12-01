@@ -8,7 +8,9 @@ import {
   cancelSignUp,
   createEvent,
   updateEvent,
-  listSignUpsForEvent
+  listSignUpsForEvent,
+  getEvent,
+  listMyClubs
 } from '../services/eventService.js';
 import {
   EventNotFound,
@@ -93,6 +95,24 @@ router.delete('/api/sign-ups/:id', requireAuth, async (req, res) => {
   try {
     await cancelSignUp(req.session.userId, req.params.id);
     res.status(204).send();
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.get('/api/events/:id', requireAuth, async (req, res) => {
+  try {
+    const result = await getEvent(req.session.userId, req.params.id);
+    res.json(result);
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.get('/api/me/clubs', requireAuth, async (req, res) => {
+  try {
+    const clubs = await listMyClubs(req.session.userId);
+    res.json({ clubs });
   } catch (err) {
     handleError(res, err);
   }

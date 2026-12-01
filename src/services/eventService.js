@@ -1,7 +1,7 @@
 import { withTransaction } from '../data/db.js';
-import { findEventByIdForUpdate, findUpcomingEventsWithUserSignUps, insertEvent, updateEventById } from '../data/eventRepository.js';
+import { findEventByIdForUpdate, findUpcomingEventsWithUserSignUps, insertEvent, updateEventById, findEventWithSignUpCount } from '../data/eventRepository.js';
 import { insertSignUp, findSignUpByIdWithEvent, deleteSignUp, countSignUpsForEvent, findSignUp, findSignUpNamesForEvent } from '../data/signUpsRepository.js';
-import { isOrganizerOfClub } from '../data/clubRepository.js';
+import { isOrganizerOfClub, findClubsOrganizedBy } from '../data/clubRepository.js';
 import {
   EventNotFound,
   EventInPast,
@@ -211,4 +211,38 @@ export async function getUpcomingEvents(userId = null) {
     });
 
   return upcoming;
+}
+
+export async function getEvent(userId, eventId) {
+  if (!isValidPositiveInteger(eventId)) {
+    throw new EventNotFound();
+  }
+
+  const row = await findEventWithSignUpCount(eventId);
+  if (!row) {
+    throw new EventNotFound();
+  }
+
+  const canManage = await isOrganizerOfClub(userId, row.club_id);
+  const signUpCount = row.sign_up_count;
+  const freePlaces = row.capacity - signUpCount;
+
+  return {
+    event: {
+      id: row.id,
+      club_id: row.club_id,
+      title: row.title,
+      description: row.description,
+      event_date: row.event_date,
+      place: row.place,
+      capacity: row.capacity,
+      signUpCount,
+      freePlaces: freePlaces >= 0 ? freePlaces : 0
+    },
+    canManage
+  };
+}
+
+export async function listMyClubs(userId) {
+  return await findClubsOrganizedBy(userId);
 }

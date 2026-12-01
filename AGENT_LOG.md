@@ -156,7 +156,7 @@ Read with `git diff --stat 7e0cc7f HEAD` and `git diff 7e0cc7f HEAD` (17 files, 
 - Delegated: The plan, then one step at a time.
 - Autonomy: As in exercise 3: one step, then stop; every file and command with "Allow once"; never npm start or git.
 - Checkpoints: Plan review before any code; read every file before allowing it; npm test with fail 0 and git diff --staged before every commit.
-- Went wrong:
+- Went wrong: The first plan put the register page in src/views/ (pages behind sign-in), let the route call Google itself so no API test could fake it, did not say that registration signs the person in or which status codes it answers, and left the required name column open; the second plan let the service regenerate the session and would have removed the default export of app.js that the existing tests use. Every correction is listed under "Changed during review".
 - Changed by hand: Created the Google Cloud project club-events, the OAuth consent screen (Testing, with me as the test user) and a web client with two redirect URIs (the codespace address and localhost); added GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and PUBLIC_BASE_URL as Codespaces secrets; wrote AC-27 to AC-29 and the new Linking line in SPEC.md.
 
 ### The plan (after review)
@@ -169,3 +169,27 @@ Read with `git diff --stat 7e0cc7f HEAD` and `git diff 7e0cc7f HEAD` (17 files, 
 Dependencies added: none.
 
 Changed during review: the register page moved from src/views/ to public/, because it needs no sign-in; the whole Google sign-in became one service function with the Google client passed in, and createApp({ googleClient }) lets the API tests use a fake, so no test touches the network; registration signs the person in and answers 201, 422 or 409; the name comes from the e-mail or the Google profile; callback errors redirect with a code, never with message text; the AC-10 test was spelled out; no tests for the migration or the UI; the service never touches the session; app.js keeps its default export so the existing tests keep working.
+
+## 2026-12-01 · Slice 3: steps 1 and 2 (migration, registration)
+- Goal: Migration 004, error classes and the user repository; then registration with a password, tests first.
+- Delegated: The files of each step, one at a time (gemini-3.5-flash-lite, same session as the plan).
+- Autonomy: As in exercise 3.
+- Checkpoints: Read every file before allowing it; grep for Cyrillic and node --check after each write; the 4 registration tests failed before registerUser existed (not a function, 404); 26 of 26 passed after; registered in the browser and signed in again with a capital letter; commits for step 1 and step 2.
+- Went wrong: The write prompt for userRepository.js contained "result.rows[0]жий;", which was not in the file it showed me, so I refused it and asked again. The short-password tests used 5 characters instead of 7. Registration lowercased the e-mail, but sign-in did not, so "Maria@Gmail.com" could not sign in after registering. At the end of the session Gemini hit the free-tier limit of 250 000 input tokens per minute, because the long session resent its whole history with every request; the step 3 test file it produced could not be written ("malformed function call").
+- Changed by hand: The short password in both AC-27 tests became 'Pass123' (7 characters, one below the limit); authenticateUser now trims and lowercases the e-mail; I pasted the reviewed step 3 test file into test/authService.test.js myself.
+
+## 2026-12-01 · Slice 3: steps 3 to 5 (Google rule, Google routes, tests)
+- Goal: signInWithGoogle and the Google client; then the Google routes with the state check; then the AC-19 and AC-29 API tests.
+- Delegated: A new, short session (mostly gemini-3-flash-preview): the code of step 3 against my test file, the step 4 tests and routes, the step 5 tests.
+- Autonomy: As in exercise 3.
+- Checkpoints: The 5 Google tests failed before signInWithGoogle existed and passed after it; with "if (profile.emailVerified)" changed to "if (true)" by hand, AC-29 failed; the 2 step 4 tests failed on the missing createApp before the routes existed (committed failing) and passed after; 35 of 35 after step 5; read app.js and authRoutes.js with cat, because most of both writes were hidden.
+- Went wrong: My git restore after the bite check also removed the uncommitted signInWithGoogle, because git restore returns to the last commit; I pasted it back and now commit before every bite check. The agent first imported createApp as a default import (refused). Its first app.js used nodePath, which does not exist, and it fixed that in a second write. Gemini switched models on its own and finally looped between gemini-3.1-pro-preview-customtools and gemini-3-flash-preview (51 failed requests) until I stopped it. The AC-19 and AC-29 API tests passed at once, because the routes already existed from step 4.
+- Changed by hand: Restored signInWithGoogle after the git restore.
+
+## 2026-12-01 · Slice 3: step 5 UI and the real Google sign-in
+- Goal: The "Sign in with Google" button on /login and /register and the ?error= messages on /login.
+- Delegated: Only the two HTML files (a new session, gemini-3.5-flash-lite).
+- Autonomy: As in exercise 3.
+- Checkpoints: Read the whole diff with git --no-pager diff; signed in with my real Google account in the browser: Google asked only for name, picture and e-mail, and a new account without a password was created (AC-19). Then I deleted that row in Neon, registered with the same Gmail and a password, signed in with Google and landed in the same account: one row with both a password and a google_id, and the name from the registration (AC-10).
+- Went wrong: Nothing in this session.
+- Changed by hand: Nothing.

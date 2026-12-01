@@ -104,7 +104,6 @@ Where the code does not match the layers
 - [AC-25] A member who sends `DELETE /api/sign-ups/:id` for a sign-up id that does not exist gets `404`, and nothing changes in `sign_ups`.
 - [AC-26] A member who tries to cancel their sign-up for an event whose date has passed gets `409` with "This event has already taken place", and their row stays in `sign_ups`.
 
-
 ### Slice 3: accounts (register, Google sign-in, linking)
 - [AC-27] A visitor who sends `POST /api/auth/register` with an e-mail that is not valid or a password shorter than 8 characters gets `422`, and no new row appears in `users`.
 - [AC-28] A Google callback whose `state` does not match the one stored in the session is refused: the visitor lands on `/login` with "Sign-in with Google failed, please try again", and no row in `users` changes.
@@ -123,7 +122,7 @@ Where the code does not match the layers
 | AC-7 |  |
 | AC-8 |  |
 | AC-9 |  |
-| AC-10 |  |
+| AC-10 | test/authService.test.js "AC-10: Google sign-in links existing account with same verified e-mail…" |
 | AC-11 | test/eventService.test.js "AC-11: two signUpForEvent calls at the same time…"; test/api.test.js "AC-11: … one 201, one 409" |
 | AC-12 |  |
 | AC-13 |  |
@@ -131,8 +130,8 @@ Where the code does not match the layers
 | AC-15 |  |
 | AC-16 |  |
 | AC-17 |  |
-| AC-18 |  |
-| AC-19 |  |
+| AC-18 | test/authService.test.js "AC-18: registerUser creates a user with bcrypt hash…"; test/api.test.js "AC-18: POST /api/auth/register answers 201…" |
+| AC-19 | test/authService.test.js "AC-19: new verified profile creates user with google_id…"; test/api.test.js "AC-19: new user registration via Google Sign-In" |
 | AC-20 | test/eventService.test.js "AC-20: … throw EventNotFound"; test/api.test.js "AC-20: … answer 404" |
 | AC-21 | test/eventService.test.js "AC-21: a past event throws EventInPast"; test/api.test.js "AC-21: a past event answers 409" |
 | AC-22 | test/eventService.test.js "AC-4 and AC-22: …"; test/api.test.js "AC-22: a second sign-up answers 409" |
@@ -140,9 +139,9 @@ Where the code does not match the layers
 | AC-24 | test/api.test.js "AC-24: without any cookie … gets 401…" |
 | AC-25 | test/eventService.test.js "AC-25: … throws SignUpNotFound"; test/api.test.js "AC-25: … answers 404" |
 | AC-26 | test/eventService.test.js "AC-26: … throws EventInPast…"; test/api.test.js "AC-26: … answers 409" |
-| AC-27 |  |
-| AC-28 |  |
-| AC-29 |  |
+| AC-27 | test/authService.test.js "AC-27: registerUser throws InvalidEmail…"; test/api.test.js "AC-27: POST /api/auth/register with invalid email or short password answers 422…" |
+| AC-28 | test/api.test.js "AC-28: Google callback with wrong state answers 302 to /login?error=state" |
+| AC-29 | test/authService.test.js "AC-29: signInWithGoogle with unverified email … throws UnverifiedEmailTaken…"; test/api.test.js "AC-29: Google callback with unverified email … redirects to /login?error=use_password" |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -157,3 +156,9 @@ Where the code does not match the layers
 - Missed: no criterion says how long the seeded events stay in the future. The seed dates them from the first start, so ten days later `/events` was empty; for now I moved the dates by hand in Neon.
 - Interpreted differently: AC-3 says the member "sees No places left"; the screen shows that text instead of a Sign up button when an event is full, and a 409 from a race shows the same text in the card.
 - Changed: added AC-20 to AC-26 for the refusals before building; after the agent's questions, AC-20 also covers an id that is not a number (404, not 500) and AC-23 also covers an organizer (403).
+
+### Slice 3
+- Passed: AC-10, AC-18, AC-19 and AC-27 to AC-29, with service tests (a fake Google client, no network) and API tests (35 tests in all); checked by hand in the browser with my real Google account: a new Google-only account (AC-19), then the same Gmail registered with a password and linked on the next Google sign-in, one row with both a password and a google_id (AC-10).
+- Missed: the spec did not say what happens when an unverified Google e-mail belongs to an existing account, because users.email is unique and a second account is impossible; decided before building that the sign-in is refused (AC-29, and the Linking line in Auth). It also did not say that e-mails are compared without regard to capital letters; registration and sign-in now lowercase them.
+- Interpreted differently: nothing.
+- Changed: added AC-27 to AC-29 and rewrote the Linking line before building.

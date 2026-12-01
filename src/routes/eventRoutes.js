@@ -2,14 +2,24 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { requireAuth } from '../middleware/requireAuth.js';
-import { getUpcomingEvents, signUpForEvent, cancelSignUp } from '../services/eventService.js';
+import {
+  getUpcomingEvents,
+  signUpForEvent,
+  cancelSignUp,
+  createEvent,
+  updateEvent,
+  listSignUpsForEvent
+} from '../services/eventService.js';
 import {
   EventNotFound,
   EventInPast,
   EventFull,
   AlreadySignedUp,
   SignUpNotFound,
-  NotOwner
+  NotOwner,
+  InvalidEventInput,
+  NotClubOrganizer,
+  CapacityBelowSignUps
 } from '../services/errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -21,11 +31,14 @@ function handleError(res, err) {
   if (err instanceof EventNotFound || err instanceof SignUpNotFound) {
     return res.status(404).json({ error: err.name, message: err.message });
   }
-  if (err instanceof EventInPast || err instanceof EventFull || err instanceof AlreadySignedUp) {
+  if (err instanceof EventInPast || err instanceof EventFull || err instanceof AlreadySignedUp || err instanceof CapacityBelowSignUps) {
     return res.status(409).json({ error: err.name, message: err.message });
   }
-  if (err instanceof NotOwner) {
+  if (err instanceof NotOwner || err instanceof NotClubOrganizer) {
     return res.status(403).json({ error: err.name, message: err.message });
+  }
+  if (err instanceof InvalidEventInput) {
+    return res.status(422).json({ error: err.name, message: err.message });
   }
   console.error('Unhandled error:', err);
   return res.status(500).json({ error: 'ServerError', message: 'Server error, please try again' });
@@ -35,6 +48,33 @@ router.get('/api/events', requireAuth, async (req, res) => {
   try {
     const events = await getUpcomingEvents(req.session.userId);
     res.json({ events });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.post('/api/events', requireAuth, async (req, res) => {
+  try {
+    const event = await createEvent(req.session.userId, req.body);
+    res.status(201).json({ event });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.put('/api/events/:id', requireAuth, async (req, res) => {
+  try {
+    const event = await updateEvent(req.session.userId, req.params.id, req.body);
+    res.json({ event });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.get('/api/events/:id/sign-ups', requireAuth, async (req, res) => {
+  try {
+    const signUps = await listSignUpsForEvent(req.session.userId, req.params.id);
+    res.json({ signUps });
   } catch (err) {
     handleError(res, err);
   }

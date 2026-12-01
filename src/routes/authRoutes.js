@@ -1,87 +1,123 @@
 import express from 'express';
-import { authenticateUser, getUserById, registerUser } from '../services/authService.js';
+import crypto from 'node:crypto';
+import { authenticateUser, getUserById, registerUser, signInWithGoogle } from '../services/authService.js';
 import { requireAuth } from '../middleware/requireAuth.js';
-import { InvalidEmail, WeakPassword, EmailAlreadyExists } from '../services/errors.js';
+import { InvalidEmail, WeakPassword, EmailAlreadyExists, UnverifiedEmailTaken } from '../services/errors.js';
 
-const router = express.Router();
-
-router.post('/login', async (req, res) => {
-  let user;
-  try {
-    const { email, password } = req.body;
-    user = await authenticateUser(email, password);
-  } catch (err) {
-    if (err.message === 'Wrong e-mail or password') {
-      return res.status(401).json({ error: 'Wrong e-mail or password' });
-    }
-    console.error('Login failed:', err);
-    return res.status(500).json({ error: 'Server error, please try again' });
-  }
-
+function startSession(req, user, callback) {
   req.session.regenerate((err) => {
-    if (err) {
+    if (err) return callback(err);
+    req.session.userId = user.id;
+    req.session.save(callback);
+  });
+}
+
+export function createAuthRoutes(googleClient) {
+  const router = express.Router();
+
+  router.post('/login', async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      const user = await authenticateUser(email, password);
+      startSession(req, user, (err) => {
+        if (err) {
+          console.error('Login session start failed:', err);
+          return res.status(500).json({ error: 'Server error, please try again' });
+        }
+        res.json({ user });
+      });
+    } catch (err) {
+      if (err.message === 'Wrong e-mail or password') {
+        return res.status(401).json({ error: 'Wrong e-mail or password' });
+      }
+      console.error('Login failed:', err);
       return res.status(500).json({ error: 'Server error, please try again' });
     }
-    req.session.userId = user.id;
-    req.session.save((err) => {
+  });
+
+  router.post('/register', async (req, res) => {
+    try {
+      const { email, password, name } = req.body;
+      const user = await registerUser({ email, password, name });
+      startSession(req, user, (err) => {
+        if (err) {
+          console.error('Registration session start failed:', err);
+          return res.status(500).json({ error: 'ServerError', message: 'Server error, please try again' });
+        }
+        res.status(201).json({ user });
+      });
+    } catch (err) {
+      if (err instanceof InvalidEmail || err instanceof WeakPassword) {
+        return res.status(422).json({ error: err.name, message: err.message });
+      }
+      if (err instanceof EmailAlreadyExists) {
+        return res.status(409).json({ error: err.name, message: err.message });
+      }
+      console.error('Registration failed:', err);
+      return res.status(500).json({ error: 'ServerError', message: 'Server error, please try again' });
+    }
+  });
+
+  router.post('/logout', (req, res) => {
+    req.session.destroy((err) => {
       if (err) {
-        return res.status(500).json({ error: 'Server error, please try again' });
+        return res.status(500).json({ error: 'Logout failed' });
+      }
+      res.clearCookie('connect.sid');
+      res.json({ status: 'logged_out' });
+    });
+  });
+
+  router.get('/me', requireAuth, async (req, res) => {
+    try {
+      const user = await getUserById(req.session.userId);
+      if (!user) {
+        return res.status(401).json({ error: 'Unauthorized' });
       }
       res.json({ user });
-    });
+    } catch (err) {
+      res.status(500).json({ error: 'Server error, please try again' });
+    }
   });
-});
 
-router.post('/register', async (req, res) => {
-  let user;
-  try {
-    const { email, password, name } = req.body;
-    user = await registerUser({ email, password, name });
-  } catch (err) {
-    if (err instanceof InvalidEmail || err instanceof WeakPassword) {
-      return res.status(422).json({ error: err.name, message: err.message });
-    }
-    if (err instanceof EmailAlreadyExists) {
-      return res.status(409).json({ error: err.name, message: err.message });
-    }
-    console.error('Registration failed:', err);
-    return res.status(500).json({ error: 'ServerError', message: 'Server error, please try again' });
-  }
-
-  req.session.regenerate((err) => {
-    if (err) {
-      return res.status(500).json({ error: 'Server error, please try again' });
-    }
-    req.session.userId = user.id;
+  router.get('/google', (req, res) => {
+    const state = crypto.randomBytes(16).toString('hex');
+    req.session.oauthState = state;
     req.session.save((err) => {
       if (err) {
-        return res.status(500).json({ error: 'Server error, please try again' });
+        console.error('Failed to save session for Google OAuth state:', err);
+        return res.redirect('/login?error=google');
       }
-      res.status(201).json({ user });
+      res.redirect(googleClient.buildAuthUrl(state));
     });
   });
-});
 
-router.post('/logout', (req, res) => {
-  req.session.destroy((err) => {
-    if (err) {
-      return res.status(500).json({ error: 'Logout failed' });
+  router.get('/google/callback', async (req, res) => {
+    const { code, state, error } = req.query;
+    const sessionState = req.session.oauthState;
+    delete req.session.oauthState;
+
+    if (error || !state || state !== sessionState) {
+      return res.redirect('/login?error=state');
     }
-    res.clearCookie('connect.sid');
-    res.json({ status: 'logged_out' });
+
+    try {
+      const user = await signInWithGoogle(code, googleClient);
+      startSession(req, user, (err) => {
+        if (err) {
+          console.error('Google callback session start failed:', err);
+          return res.redirect('/login?error=google');
+        }
+        res.redirect('/events');
+      });
+    } catch (err) {
+      if (err instanceof UnverifiedEmailTaken) {
+        return res.redirect('/login?error=use_password');
+      }
+      console.error('Google sign-in failed:', err);
+      res.redirect('/login?error=google');
+    }
   });
-});
 
-router.get('/me', requireAuth, async (req, res) => {
-  try {
-    const user = await getUserById(req.session.userId);
-    if (!user) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-    res.json({ user });
-  } catch (err) {
-    res.status(500).json({ error: 'Server error, please try again' });
-  }
-});
-
-export default router;
+  return router;
+}

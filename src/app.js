@@ -1,58 +1,69 @@
 import express from 'express';
 import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pool from './data/db.js';
-import authRoutes from './routes/authRoutes.js';
+import { createAuthRoutes } from './routes/authRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
+import { createGoogleClient } from './services/googleClient.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const app = express();
+export function createApp({ googleClient } = {}) {
+  const app = express();
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
 
-const PgSession = connectPgSimple(session);
+  const PgSession = connectPgSimple(session);
 
-app.use(
-  session({
-    store: new PgSession({
-      pool: pool,
-      tableName: 'session'
-    }),
-    secret: process.env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      sameSite: 'lax'
-    }
-  })
-);
+  app.use(
+    session({
+      store: new PgSession({
+        pool: pool,
+        tableName: 'session'
+      }),
+      secret: process.env.SESSION_SECRET,
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        httpOnly: true,
+        sameSite: 'lax'
+      }
+    })
+  );
 
-app.get('/', (req, res) => {
-  res.redirect('/events');
-});
+  app.get('/', (req, res) => {
+    res.redirect('/events');
+  });
 
-app.use(express.static(path.join(__dirname, '../public')));
+  app.use(express.static(path.join(__dirname, '../public')));
 
-app.use('/api/auth', authRoutes);
+  const client = googleClient || createGoogleClient({
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    redirectUri: process.env.PUBLIC_BASE_URL + '/api/auth/google/callback'
+  });
 
-app.get('/login', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/login.html'));
-});
+  app.use('/api/auth', createAuthRoutes(client));
 
-app.get('/register', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/register.html'));
-});
+  app.get('/login', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/login.html'));
+  });
 
-app.use(eventRoutes);
+  app.get('/register', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/register.html'));
+  });
 
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok' });
-});
+  app.use(eventRoutes);
 
-export default app;
+  app.get('/health', (req, res) => {
+    res.json({ status: 'ok' });
+  });
+
+  return app;
+}
+
+export default createApp();

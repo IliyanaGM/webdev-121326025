@@ -34,7 +34,7 @@ Club events.
 ## Auth
 - Local: e-mail and password; the password is stored only as a bcrypt hash.
 - Provider: Sign in with Google, the authorization-code flow, handled on the server.
-- Linking: an account is matched on Google's account id. On a first Google sign-in, it is linked to an existing account only if Google marks the e-mail as verified and it matches; otherwise a new account is created.
+- Linking: an account is matched on Google's account id. On a first Google sign-in, it is linked to an existing account with the same e-mail only if Google marks the e-mail as verified; if the e-mail is not verified and an account with it already exists, the sign-in is refused; if no account has that e-mail, a new account without a password is created.
 
 ## MCP tools
 <!-- At least three tools your own MCP server exposes over this project's data.
@@ -104,6 +104,12 @@ Where the code does not match the layers
 - [AC-25] A member who sends `DELETE /api/sign-ups/:id` for a sign-up id that does not exist gets `404`, and nothing changes in `sign_ups`.
 - [AC-26] A member who tries to cancel their sign-up for an event whose date has passed gets `409` with "This event has already taken place", and their row stays in `sign_ups`.
 
+
+### Slice 3: accounts (register, Google sign-in, linking)
+- [AC-27] A visitor who sends `POST /api/auth/register` with an e-mail that is not valid or a password shorter than 8 characters gets `422`, and no new row appears in `users`.
+- [AC-28] A Google callback whose `state` does not match the one stored in the session is refused: the visitor lands on `/login` with "Sign-in with Google failed, please try again", and no row in `users` changes.
+- [AC-29] A Google sign-in whose e-mail is not verified by Google but already belongs to an account is refused: the visitor lands on `/login` with "Sign in with your password for this e-mail", no new row appears in `users`, and the existing account is not linked.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -134,6 +140,9 @@ Where the code does not match the layers
 | AC-24 | test/api.test.js "AC-24: without any cookie … gets 401…" |
 | AC-25 | test/eventService.test.js "AC-25: … throws SignUpNotFound"; test/api.test.js "AC-25: … answers 404" |
 | AC-26 | test/eventService.test.js "AC-26: … throws EventInPast…"; test/api.test.js "AC-26: … answers 409" |
+| AC-27 |  |
+| AC-28 |  |
+| AC-29 |  |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

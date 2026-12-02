@@ -25,6 +25,7 @@ Club events.
 - Secrets (database URL, session secret, API keys, OAuth client secret) live only in Codespaces secrets, never in a committed file.
 - Only an organizer of a club can create, edit or see the sign-up list of that club's events.
 - A user is an organizer of a club when the table `club_organizers` holds a row for that club and that user; the `role` column in `users` grants no rights on its own.
+- An organizer of a club cannot sign up for that club's events; they can sign up for other clubs' events like any member.
 
 ## The model feature
 - Model: Gemini 2.5 Flash, called from `src/services/describe.js` and nowhere else.
@@ -50,7 +51,7 @@ Club events.
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
 - Plain HTML, CSS and JavaScript, served by Express; the pages call the REST API with `fetch`.
-- Screens: sign in, with a link to create an account (`/login`); create an account with e-mail and password, or with Google (`/register`); upcoming events list (`/events`); event details with sign up / cancel, and the sign-up list for organizers (`/events/:id`); new and edit event form with the "Suggest description" button (`/events/new`, `/events/:id/edit`).
+- Screens: sign in, with a link to create an account (`/login`); create an account with e-mail and password, or with Google (`/register`); upcoming events list (`/events`); event details, and the sign-up list for organizers (`/events/:id`); sign up and cancel stay on the list (`/events`); new and edit event form with the "Suggest description" button (`/events/new`, `/events/:id/edit`).
 - The UI is in English and works on a phone-width screen.
 - Every screen covers its loading, empty, error and loaded states.
 
@@ -117,6 +118,7 @@ Where the code does not match the layers
 - [AC-33] An organizer who sets the places of an event below the number of members already signed up gets `409` with "More members are already signed up than that", and the `events` row keeps its old number of places.
 - [AC-34] An organizer who edits an event whose date has passed gets `409` with "This event has already taken place", and the `events` row does not change.
 - [AC-35] A visitor who is not signed in and sends `POST /api/events`, `PUT /api/events/:id` or `GET /api/events/:id/sign-ups` gets `401`, and nothing changes in `events`.
+- [AC-36] An organizer who signs up for an event of a club they organize gets `403` with "You organize this event", and no new row appears in `sign_ups`; an organizer of another club signs up for the same event as usual.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -127,10 +129,10 @@ Where the code does not match the layers
 | AC-3 | test/eventService.test.js "AC-3: full event throws EventFull…"; test/api.test.js "AC-3: … full event answers 409" |
 | AC-4 | test/eventService.test.js "AC-4 and AC-22: a second sign-up throws AlreadySignedUp…" |
 | AC-5 | test/eventService.test.js "AC-5: cancelling my own sign-up…"; test/api.test.js "AC-5: DELETE … answers 204" |
-| AC-6 |  |
-| AC-7 |  |
-| AC-8 |  |
-| AC-9 |  |
+| AC-6 | test/organizerService.test.js "AC-6: an organizer creates an event for their club and one row appears"; test/api.test.js "AC-6: org1 POST /api/events … answers 201…" |
+| AC-7 | test/organizerService.test.js "AC-7: an organizer changes the place and the row shows the new place"; test/api.test.js "AC-7: org1 PUT /api/events/:id with a new place answers 200…" |
+| AC-8 | test/organizerService.test.js "AC-8: a member who creates an event gets NotClubOrganizer…" and "AC-8: a member with bad data still gets NotClubOrganizer…"; test/api.test.js "AC-8: member POST /api/events answers 403…" |
+| AC-9 | test/organizerService.test.js "AC-9: the organizer sees the names of signed-up members…", "AC-9: getEvent …" (3 tests) and "AC-9: listMyClubs …"; test/api.test.js "AC-9: … GET /api/events/:id/sign-ups answers 200…", "AC-9: GET /api/events/:id as organizer…" and "AC-9: GET /api/me/clubs…" |
 | AC-10 | test/authService.test.js "AC-10: Google sign-in links existing account with same verified e-mail…" |
 | AC-11 | test/eventService.test.js "AC-11: two signUpForEvent calls at the same time…"; test/api.test.js "AC-11: … one 201, one 409" |
 | AC-12 |  |
@@ -151,12 +153,13 @@ Where the code does not match the layers
 | AC-27 | test/authService.test.js "AC-27: registerUser throws InvalidEmail…"; test/api.test.js "AC-27: POST /api/auth/register with invalid email or short password answers 422…" |
 | AC-28 | test/api.test.js "AC-28: Google callback with wrong state answers 302 to /login?error=state" |
 | AC-29 | test/authService.test.js "AC-29: signInWithGoogle with unverified email … throws UnverifiedEmailTaken…"; test/api.test.js "AC-29: Google callback with unverified email … redirects to /login?error=use_password" |
-| AC-30 |  |
-| AC-31 |  |
-| AC-32 |  |
-| AC-33 |  |
-| AC-34 |  |
-| AC-35 |  |
+| AC-30 | test/organizerService.test.js "AC-30: empty title or place, a date not in the future, bad places or no clubId…" and "AC-30: updateEvent with an empty place…"; test/api.test.js "AC-30: org1 POST with an empty title answers 422…" |
+| AC-31 | test/organizerService.test.js "AC-31: an organizer of another club cannot create, edit or list sign-ups…" and "AC-31: a club that does not exist gives NotClubOrganizer"; test/api.test.js "AC-31: org2 POST for club1, PUT and GET sign-ups … answers 403…" |
+| AC-32 | test/organizerService.test.js "AC-32: an event id that does not exist or \"abc\" gives EventNotFound"; test/api.test.js "AC-32: org1 PUT and GET sign-ups for id 999999 and for \"abc\" answers 404…" |
+| AC-33 | test/organizerService.test.js "AC-33: places below the members already signed up give CapacityBelowSignUps…"; test/api.test.js "AC-33: … org1 PUT with capacity 1 -> 409 CapacityBelowSignUps…" |
+| AC-34 | test/organizerService.test.js "AC-34: editing an event whose date has passed gives EventInPast…"; test/api.test.js "AC-34: event 2 days in the past; org1 PUT with valid data -> 409 EventInPast…" |
+| AC-35 | test/api.test.js "AC-35: no cookie: POST, PUT and GET sign-ups -> all 401…" |
+| AC-36 |  |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

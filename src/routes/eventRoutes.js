@@ -21,7 +21,8 @@ import {
   NotOwner,
   InvalidEventInput,
   NotClubOrganizer,
-  CapacityBelowSignUps
+  CapacityBelowSignUps,
+  OrganizerCannotSignUp
 } from '../services/errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -36,7 +37,7 @@ function handleError(res, err) {
   if (err instanceof EventInPast || err instanceof EventFull || err instanceof AlreadySignedUp || err instanceof CapacityBelowSignUps) {
     return res.status(409).json({ error: err.name, message: err.message });
   }
-  if (err instanceof NotOwner || err instanceof NotClubOrganizer) {
+  if (err instanceof NotOwner || err instanceof NotClubOrganizer || err instanceof OrganizerCannotSignUp) {
     return res.status(403).json({ error: err.name, message: err.message });
   }
   if (err instanceof InvalidEventInput) {

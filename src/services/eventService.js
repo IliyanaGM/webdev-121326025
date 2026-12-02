@@ -11,7 +11,8 @@ import {
   NotOwner,
   InvalidEventInput,
   NotClubOrganizer,
-  CapacityBelowSignUps
+  CapacityBelowSignUps,
+  OrganizerCannotSignUp
 } from './errors.js';
 
 function isValidPositiveInteger(id) {
@@ -138,6 +139,11 @@ export async function signUpForEvent(userId, eventId) {
     const event = await findEventByIdForUpdate(client, eventId);
     if (!event) {
       throw new EventNotFound();
+    }
+
+    const isOrg = await isOrganizerOfClub(userId, event.club_id, client);
+    if (isOrg) {
+      throw new OrganizerCannotSignUp();
     }
 
     const now = new Date();

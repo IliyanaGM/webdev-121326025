@@ -102,3 +102,10 @@ export class CapacityBelowSignUps extends Error {
     this.name = 'CapacityBelowSignUps';
   }
 }
+
+export class OrganizerCannotSignUp extends Error {
+  constructor(message = 'You organize this event') {
+    super(message);
+    this.name = 'OrganizerCannotSignUp';
+  }
+}

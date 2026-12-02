@@ -137,7 +137,7 @@ Where the code does not match the layers
 | AC-9 | test/organizerService.test.js "AC-9: the organizer sees the names of signed-up members…", "AC-9: getEvent …" (3 tests) and "AC-9: listMyClubs …"; test/api.test.js "AC-9: … GET /api/events/:id/sign-ups answers 200…", "AC-9: GET /api/events/:id as organizer…" and "AC-9: GET /api/me/clubs…" |
 | AC-10 | test/authService.test.js "AC-10: Google sign-in links existing account with same verified e-mail…" |
 | AC-11 | test/eventService.test.js "AC-11: two signUpForEvent calls at the same time…"; test/api.test.js "AC-11: … one 201, one 409" |
-| AC-12 |  |
+| AC-12 | test/describe.test.js "AC-12: …" (6 tests with fake clients: text, 429, empty answer, timeout, 80-word cut, no key); test/organizerService.test.js "AC-12: suggestEventDescription by a member throws NotClubOrganizer…" and "AC-12: … by the organizer, with a fake client…"; test/api.test.js "AC-12: with process.env.GEMINI_API_KEY set to '' … answers 200 with suggestion null…" |
 | AC-13 |  |
 | AC-14 |  |
 | AC-15 |  |
@@ -188,3 +188,9 @@ Where the code does not match the layers
 - Missed: the database never linked an organizer to a club, only `users.role`, so "an organizer of that club" could not be checked; added migration 005 (`club_organizers`) and a Constraints line before building. The spec did not say whether an organizer can sign up for events; decided they cannot for their own club's events (AC-36). The pages needed two read APIs that no criterion named (one event with `canManage`, and the clubs I organize); added them with tests under AC-9.
 - Interpreted differently: the UI line promised sign up and cancel on the event page; they stay on `/events`, and I changed the UI line. A member who opens `/events/new` by hand sees "Only an organizer of a club can create events"; the server refuses anyway (AC-8).
 - Changed: added AC-30 to AC-36, two Constraints lines (club_organizers decides rights; an organizer cannot sign up for their own club's events) and the new UI line.
+
+### Model feature (AC-12)
+- Passed: AC-12 with six service tests on fake clients (no network: a text answer, a 429, an empty answer, a model that never answers with a 50 ms timeout, a 120-word answer cut to 80, no key), two rights tests and an API test with the key emptied (75 tests in all); checked by hand: with the real key the button filled the description; started with `GEMINI_API_KEY=` empty, it showed "No suggestion right now, please write the description yourself" and my own text stayed in the field.
+- Missed: the spec did not say in which time zone the date goes to the model. The date was sent in UTC, so the model wrote 9:08 for an event at 11:08; the button now sends the date as the organizer sees it. It also did not say plain text: the first answer used Markdown asterisks; the prompt now asks for plain text.
+- Interpreted differently: the "short notes" are a separate field under the description, marked "Not saved", so they never end up in the event.
+- Changed: named the model and the reason, what leaves the app, and that only an organizer of the club may call it, before building.

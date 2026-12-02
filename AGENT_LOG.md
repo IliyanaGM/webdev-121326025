@@ -245,3 +245,11 @@ Changed during review: rights are checked before the input (create: clubId forma
 - src/views/events.html: the event titles became links with the text colour and no underline, so they do not look like links. Kept for now; to fix in the exercise 4 UI pass.
 - src/data/: the new functions take the client as the last parameter with pool as the default, while the older ones take it first. Kept; noted as an inconsistency (my own instruction).
 - Dependencies: none added.
+
+## 2026-12-02 · The model feature (AC-12): Suggest description
+- Goal: The "Suggest description" button: describe.js with a timeout and a fallback, tested with fake clients; organizer-only.
+- Delegated: The tests, then describe.js, the service function, the route and the button (gemini-3.5-flash-lite, two sessions).
+- Autonomy: As in exercise 3; the API key was created and stored by me as a Codespaces secret, never shown to the agent.
+- Checkpoints: Red before green: describe.test.js failed on the missing module, organizerService.test.js on the missing export, the AC-12 API test with 404; 75 of 75 after. node checks/ex3.mjs: all five model checks pass. By hand with the real key: a description appeared; with `GEMINI_API_KEY=` empty: the fallback note, and my own text stayed in the field.
+- Went wrong: In the tests the agent restored the key with `process.env.GEMINI_API_KEY = oldKey`, which turns a missing key into the string "undefined"; its "never answers" fake waited 5 seconds with a timer that kept the test file running. It then tried to append tests through the shell with a heredoc, which would have turned `$1` in the SQL into nothing. The first prompt in describe.js copied my instruction word for word ("…then the lines Title, Date, Place, Notes"). In the real test the answer used Markdown and said 9:08 for 11:08, because the date was sent in UTC.
+- Changed by hand: Had the agent restore the key with delete when it was missing and use a promise that never resolves; refused the shell heredoc and had it use the edit tool; had the prompt rewritten to "…in plain text without Markdown. Reply with the description only."; the button now sends the date with toLocaleString. Wrote the model section of SPEC.md (model, reason, what leaves the app, organizer-only).

@@ -27,6 +27,8 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 | 2026-12-01 | Gemini CLI | 476 021 | 3 573 | | $0.15 |
 | 2026-12-01 | Gemini CLI | 299 808 | 11 031 | | $0.12 |
 | 2026-12-02 | Gemini CLI | 904 611 | 3 590 | | $0.28 |
+| 2026-12-02 | Gemini CLI | 672 274 | 11 079 | | $0.23 |
+| 2026-12-02 | Gemini CLI | 926 591 | 9 998 | | $0.30 |
 
 Prices: Google Gemini API price list (ai.google.dev/gemini-api/docs/pricing), checked 2026-11-06, per 1M tokens: gemini-3.8-flash $0.75 input / $3.75 output, gemini-3.5-flash-lite $0.30 input / $2.50 output; gemini-3-flash-preview $0.50 input / $3.00 output (checked 2026-12-01). All input tokens are counted at the standard rate, without the cached-input discount.
 The three n/a rows are sessions stopped before `/stats` could be recorded. AI Studio's usage page counts by UTC-8 day and only successful requests, so it cannot recover them per session.

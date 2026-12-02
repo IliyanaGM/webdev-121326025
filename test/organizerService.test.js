@@ -221,3 +221,44 @@ test('AC-36: org2 (organizer of club2) calling signUpForEvent for the same club1
   const res = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, org2.id]);
   assert.strictEqual(res.rows.length, 1);
 });
+
+import { suggestEventDescription } from '../src/services/eventService.js';
+
+test('AC-12: suggestEventDescription by a member throws NotClubOrganizer and the fake client is never called', async () => {
+  const { club1, member } = await setup();
+  let callCount = 0;
+  const fakeClient = {
+    async generate() {
+      callCount++;
+      return 'suggestion';
+    }
+  };
+  await rejectsWith(
+    () => suggestEventDescription(member.id, {
+      clubId: club1.id,
+      title: 'Event',
+      eventDate: inDays(5),
+      place: 'Place',
+      notes: 'Notes'
+    }, { client: fakeClient }),
+    'NotClubOrganizer'
+  );
+  assert.strictEqual(callCount, 0);
+});
+
+test('AC-12: suggestEventDescription by the organizer, with a fake client, returns the fake\'s text', async () => {
+  const { club1, org1 } = await setup();
+  const fakeClient = {
+    async generate() {
+      return 'Organized event suggestion text.';
+    }
+  };
+  const result = await suggestEventDescription(org1.id, {
+    clubId: club1.id,
+    title: 'Event',
+    eventDate: inDays(5),
+    place: 'Place',
+    notes: 'Notes'
+  }, { client: fakeClient });
+  assert.deepStrictEqual(result, { suggestion: 'Organized event suggestion text.' });
+});

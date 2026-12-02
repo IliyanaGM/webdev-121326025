@@ -1031,3 +1031,69 @@ test('AC-36: org1 POST /api/events/:id/sign-ups on a club1 event -> 403 with dat
   const dbRes2 = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, org2.id]);
   assert.strictEqual(dbRes2.rows.length, 1);
 });
+
+test('AC-12: with process.env.GEMINI_API_KEY set to \'\' (restore in finally), the organizer\'s POST /api/events/describe answers 200 with suggestion null and the fallback message, and the number of rows in events does not change; a member gets 403 NotClubOrganizer; no cookie gets 401', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const org1 = await createUser('org1@example.com', 'organizer', 'Password123!');
+  const member = await createUser('member@example.com', 'member', 'Password123!');
+  await makeOrganizer(org1.id, club1.id);
+  const eventData = {
+    clubId: club1.id,
+    title: 'New Event',
+    eventDate: new Date(Date.now() + 5 * 86400000).toISOString(),
+    place: 'Main Hall',
+    notes: 'Some notes'
+  };
+
+  const initialEventsCount = await pool.query('SELECT COUNT(*)::int AS n FROM events').then(res => res.rows[0].n);
+
+  // 1. No cookie gets 401
+  const resNoAuth = await fetch(`${baseUrl}/api/events/describe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(eventData)
+  });
+  assert.strictEqual(resNoAuth.status, 401);
+
+  // 2. Member gets 403 NotClubOrganizer
+  const memberCookie = await signIn(baseUrl, 'member@example.com', 'Password123!');
+  const resMember = await fetch(`${baseUrl}/api/events/describe`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Cookie': memberCookie
+    },
+    body: JSON.stringify(eventData)
+  });
+  assert.strictEqual(resMember.status, 403);
+  const memberJson = await resMember.json();
+  assert.strictEqual(memberJson.error, 'NotClubOrganizer');
+
+  // 3. Organizer with empty GEMINI_API_KEY gets 200 with suggestion null and fallback message, events count unchanged
+  const orgCookie = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+  const oldKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = '';
+  try {
+    const resOrg = await fetch(`${baseUrl}/api/events/describe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': orgCookie
+      },
+      body: JSON.stringify(eventData)
+    });
+    assert.strictEqual(resOrg.status, 200);
+    const json = await resOrg.json();
+    assert.deepStrictEqual(json, {
+      suggestion: null,
+      message: 'No suggestion right now, please write the description yourself'
+    });
+
+    const finalEventsCount = await pool.query('SELECT COUNT(*)::int AS n FROM events').then(res => res.rows[0].n);
+    assert.strictEqual(finalEventsCount, initialEventsCount);
+  } finally {
+    if (oldKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = oldKey;
+  }
+});

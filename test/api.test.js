@@ -997,3 +997,37 @@ test('AC-9: GET /api/me/clubs as organizer (200 clubs with their club only), mem
     await close();
   }
 });
+
+test('AC-36: org1 POST /api/events/:id/sign-ups on a club1 event -> 403 with data.error OrganizerCannotSignUp, and no row in sign_ups for org1; org2 POST on the same event -> 201', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const org1 = await createUser('org1@example.com', 'organizer', 'Password123!');
+  const org2 = await createUser('org2@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org1.id, club1.id);
+  await makeOrganizer(org2.id, club2.id);
+
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+  const cookieOrg2 = await signIn(baseUrl, 'org2@example.com', 'Password123!');
+
+  const res1 = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    method: 'POST',
+    headers: { Cookie: cookieOrg1 }
+  });
+  assert.strictEqual(res1.status, 403);
+  const data1 = await res1.json();
+  assert.strictEqual(data1.error, 'OrganizerCannotSignUp');
+
+  const dbRes1 = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, org1.id]);
+  assert.strictEqual(dbRes1.rows.length, 0);
+
+  const res2 = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    method: 'POST',
+    headers: { Cookie: cookieOrg2 }
+  });
+  assert.strictEqual(res2.status, 201);
+
+  const dbRes2 = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, org2.id]);
+  assert.strictEqual(dbRes2.rows.length, 1);
+});

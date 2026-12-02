@@ -203,3 +203,21 @@ test('AC-9: listMyClubs returns organizing clubs for organizer and empty array f
   const memberClubs = await listMyClubs(member.id);
   assert.deepStrictEqual(memberClubs, []);
 });
+
+import { signUpForEvent } from '../src/services/eventService.js';
+
+test('AC-36: org1 calling signUpForEvent for an event of club1 throws OrganizerCannotSignUp, and sign_ups has no row for org1 and that event', async () => {
+  const { club1, org1 } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  await rejectsWith(() => signUpForEvent(org1.id, event.id), 'OrganizerCannotSignUp');
+  const res = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, org1.id]);
+  assert.strictEqual(res.rows.length, 0);
+});
+
+test('AC-36: org2 (organizer of club2) calling signUpForEvent for the same club1 event succeeds, and sign_ups has one row for org2 and that event', async () => {
+  const { club1, org2 } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  await signUpForEvent(org2.id, event.id);
+  const res = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, org2.id]);
+  assert.strictEqual(res.rows.length, 1);
+});

@@ -28,9 +28,11 @@ Club events.
 - An organizer of a club cannot sign up for that club's events; they can sign up for other clubs' events like any member.
 
 ## The model feature
-- Model: Gemini 2.5 Flash, called from `src/services/describe.js` and nowhere else.
+- Model: `gemini-3.5-flash-lite` through the Gemini API, called from `src/services/describe.js` and nowhere else. Why: a short description is a small, simple text task; this is the cheapest and fastest model in Google's price list ($0.30 / $2.50 per 1M tokens) and it is on the free tier, so one suggestion costs a fraction of a cent.
 - Input: the title, date, place and short notes the organizer types in the event form, and nothing about any member.
+- What leaves the app: only those four fields, sent from the server to Google's Gemini API with the key from `GEMINI_API_KEY`; no names, e-mails or sign-ups, and the key never reaches the browser.
 - Output: a suggested event description of up to 80 words, placed in the description field for the organizer to edit.
+- Who may call it: only an organizer of the club the event belongs to (`POST /api/events/describe` answers `403` to anyone else), because every call costs money.
 - When it fails: no key, a timeout after 10 seconds, a 429 or an empty answer leave the description field as it was, with the note "No suggestion right now, please write the description yourself". The reply only fills the description; title, date, place and places always come from the form, and nothing is saved until the organizer presses save.
 
 ## Auth

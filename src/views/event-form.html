@@ -319,6 +319,99 @@
       descGroup.appendChild(descTextarea);
       form.appendChild(descGroup);
 
+      const notesGroup = document.createElement('div');
+      notesGroup.className = 'form-group';
+
+      const notesLabel = document.createElement('label');
+      notesLabel.setAttribute('for', 'notesInput');
+      notesLabel.textContent = 'Notes for the suggestion';
+      notesGroup.appendChild(notesLabel);
+
+      const notesHint = document.createElement('div');
+      notesHint.style.fontSize = '0.85rem';
+      notesHint.style.color = '#6c757d';
+      notesHint.style.marginBottom = '0.5rem';
+      notesHint.textContent = 'Short notes for the model, for example: beginners welcome, bring a laptop. Not saved.';
+      notesGroup.appendChild(notesHint);
+
+      const notesTextarea = document.createElement('textarea');
+      notesTextarea.id = 'notesInput';
+      notesGroup.appendChild(notesTextarea);
+
+      const suggestBtn = document.createElement('button');
+      suggestBtn.type = 'button';
+      suggestBtn.textContent = 'Suggest description';
+      suggestBtn.style.marginTop = '0.5rem';
+      notesGroup.appendChild(suggestBtn);
+
+      const suggestNote = document.createElement('div');
+      suggestNote.style.marginTop = '0.5rem';
+      suggestNote.style.fontSize = '0.9rem';
+      suggestNote.style.color = '#6c757d';
+      notesGroup.appendChild(suggestNote);
+
+      form.appendChild(notesGroup);
+
+      suggestBtn.addEventListener('click', async () => {
+        suggestNote.textContent = '';
+        suggestNote.style.color = '#6c757d';
+
+        let clubId = config.mode === 'new' && config.clubs.length === 1 ? config.clubs[0].id : (config.mode === 'edit' ? config.clubId : (clubSelect ? clubSelect.value : null));
+
+        if (!clubId) {
+          suggestNote.textContent = 'Please select a club';
+          suggestNote.style.color = '#dc3545';
+          return;
+        }
+
+        const title = titleInput.value.trim();
+        const dateVal = dateInput.value;
+        const eventDate = dateVal ? new Date(dateVal).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' }) : '';
+        const place = placeInput.value.trim();
+        const notes = notesTextarea.value;
+
+        suggestBtn.disabled = true;
+        const originalText = suggestBtn.textContent;
+        suggestBtn.textContent = 'Suggesting…';
+
+        try {
+          const res = await fetch('/api/events/describe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clubId, title, eventDate, place, notes })
+          });
+
+          if (res.status === 401) {
+            window.location.href = '/login';
+            return;
+          }
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            suggestNote.textContent = errData.message || 'Could not suggest description';
+            suggestNote.style.color = '#dc3545';
+            suggestBtn.disabled = false;
+            suggestBtn.textContent = originalText;
+            return;
+          }
+
+          const data = await res.json();
+          if (data.suggestion) {
+            descTextarea.value = data.suggestion;
+            suggestNote.textContent = '';
+          } else {
+            suggestNote.textContent = data.message || 'No suggestion right now, please write the description yourself';
+            suggestNote.style.color = '#6c757d';
+          }
+        } catch (err) {
+          suggestNote.textContent = 'No suggestion right now, please write the description yourself';
+          suggestNote.style.color = '#6c757d';
+        } finally {
+          suggestBtn.disabled = false;
+          suggestBtn.textContent = originalText;
+        }
+      });
+
       const dateGroup = document.createElement('div');
       dateGroup.className = 'form-group';
       const dateLabel = document.createElement('label');

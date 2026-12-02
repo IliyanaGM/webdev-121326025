@@ -29,7 +29,7 @@ export const defaultClient = {
 };
 
 export async function suggestDescription({ title, eventDate, place, notes }, { client = defaultClient, timeoutMs = 10000 } = {}) {
-  const prompt = `Write a friendly description of at most 80 words for this club event. Reply with the description only.
+  const prompt = `Write a friendly description of at most 80 words for this club event, in plain text without Markdown. Reply with the description only.
 
 Title: ${title}
 Date: ${eventDate}

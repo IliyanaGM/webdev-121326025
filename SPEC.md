@@ -159,7 +159,7 @@ Where the code does not match the layers
 | AC-33 | test/organizerService.test.js "AC-33: places below the members already signed up give CapacityBelowSignUps…"; test/api.test.js "AC-33: … org1 PUT with capacity 1 -> 409 CapacityBelowSignUps…" |
 | AC-34 | test/organizerService.test.js "AC-34: editing an event whose date has passed gives EventInPast…"; test/api.test.js "AC-34: event 2 days in the past; org1 PUT with valid data -> 409 EventInPast…" |
 | AC-35 | test/api.test.js "AC-35: no cookie: POST, PUT and GET sign-ups -> all 401…" |
-| AC-36 |  |
+| AC-36 | test/organizerService.test.js "AC-36: org1 calling signUpForEvent for an event of club1 throws OrganizerCannotSignUp…" and "AC-36: org2 (organizer of club2) … succeeds…"; test/api.test.js "AC-36: org1 POST /api/events/:id/sign-ups on a club1 event -> 403…" |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -180,3 +180,9 @@ Where the code does not match the layers
 - Missed: the spec did not say what happens when an unverified Google e-mail belongs to an existing account, because users.email is unique and a second account is impossible; decided before building that the sign-in is refused (AC-29, and the Linking line in Auth). It also did not say that e-mails are compared without regard to capital letters; registration and sign-in now lowercase them.
 - Interpreted differently: nothing.
 - Changed: added AC-27 to AC-29 and rewrote the Linking line before building.
+
+### Slice 4
+- Passed: AC-6 to AC-9 and AC-30 to AC-36, with service tests in test/organizerService.test.js and API tests (66 tests in all); checked by hand in the browser as Alice (organizer) and Bob (member): Alice created an event, changed its place and saw Bob's name under "Who is coming"; Bob saw no Edit, no sign-up list and no New event; /events/999999 showed "This event does not exist"; Alice's sign-up for her own club's event was refused with "You organize this event".
+- Missed: the database never linked an organizer to a club, only `users.role`, so "an organizer of that club" could not be checked; added migration 005 (`club_organizers`) and a Constraints line before building. The spec did not say whether an organizer can sign up for events; decided they cannot for their own club's events (AC-36). The pages needed two read APIs that no criterion named (one event with `canManage`, and the clubs I organize); added them with tests under AC-9.
+- Interpreted differently: the UI line promised sign up and cancel on the event page; they stay on `/events`, and I changed the UI line. A member who opens `/events/new` by hand sees "Only an organizer of a club can create events"; the server refuses anyway (AC-8).
+- Changed: added AC-30 to AC-36, two Constraints lines (club_organizers decides rights; an organizer cannot sign up for their own club's events) and the new UI line.

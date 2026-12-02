@@ -193,3 +193,55 @@ Changed during review: the register page moved from src/views/ to public/, becau
 - Checkpoints: Read the whole diff with git --no-pager diff; signed in with my real Google account in the browser: Google asked only for name, picture and e-mail, and a new account without a password was created (AC-19). Then I deleted that row in Neon, registered with the same Gmail and a password, signed in with Google and landed in the same account: one row with both a password and a google_id, and the name from the registration (AC-10).
 - Went wrong: Nothing in this session.
 - Changed by hand: Nothing.
+
+## 2026-12-01 · Slice 4: organizer creates and edits events, sees sign-ups
+- Goal: AC-6 to AC-9 and the refusals AC-30 to AC-35; later AC-36.
+- Delegated: The plan, then one step at a time.
+- Autonomy: As in exercise 3: one step, then stop; every file and command with "Allow once"; never npm start or git.
+- Checkpoints: Plan review before any code; read every file before allowing it; grep for Cyrillic and node --check after each write; npm test before every commit.
+- Went wrong: Before the plan I found that the database never linked an organizer to a club (only `users.role`), so the rule "organizer of that club" could not be checked. The plan validated the input before checking rights, so a member sending bad data would have got 422 instead of 403.
+- Changed by hand: Wrote AC-30 to AC-35 and the club_organizers Constraints line in SPEC.md before the plan; decided that lowering the places below the sign-ups and editing a past event both answer 409.
+
+### The plan (after review)
+1. **Tests first**: service tests in `test/organizerService.test.js`, API tests at the end of `test/api.test.js`, a `makeOrganizer` test helper.
+2. **Migration 005**: `club_organizers(club_id, user_id)`, both NOT NULL with foreign keys, primary key on the pair.
+3. **Seed**: link organizer@example.com to Coding Club, safe to run twice.
+4. **Data**: `clubRepository.isOrganizerOfClub`, `insertEvent`, `updateEventById`, `findSignUpNamesForEvent`.
+5. **Service**: `createEvent`, `updateEvent`, `listSignUpsForEvent`; errors InvalidEventInput (422), NotClubOrganizer (403), CapacityBelowSignUps (409).
+6. **Routes**: `POST /api/events`, `PUT /api/events/:id`, `GET /api/events/:id/sign-ups`.
+
+Dependencies added: none.
+
+Changed during review: rights are checked before the input (create: clubId format, rights, input; update: exists, rights, input, past date, places below sign-ups); `clubId` is required in the POST body (missing or not a number → 422, a club the user does not organize or that does not exist → 403); `updateEvent` locks the event row and counts the sign-ups after the lock, so lowering the places cannot race with a sign-up.
+
+## 2026-12-01 · Slice 4: tests, step A (service) and step B (routes)
+- Goal: The failing tests, then the service and data code, then the routes.
+- Delegated: Migration 005, the test helper, the API tests, the service and data files, the routes (gemini-3.5-flash-lite, three sessions).
+- Autonomy: As in exercise 3.
+- Checkpoints: Red before green: 35 old tests passed while the new ones failed (the service file on a missing export, the 10 API tests with 404; AC-32 failed on Express's HTML 404 page, which proves that checking `data.error` matters). 47 of 57 after step A, 57 of 57 after step B. Bite check: with the NotClubOrganizer check in updateEvent commented out, exactly the two AC-31 tests failed (the API answered 200 instead of 403); then git restore. Commits 568dc88 and after.
+- Went wrong: The agent's first test/organizerService.test.js hit "malformed function call" twice, and the version it wrote was wrong: AC-33 set the places to 0, which is invalid input and gives 422 before the 409 can happen; AC-32 and AC-34 were missing; nothing checked that the events table stayed unchanged. It also wrote API tests before I asked for them. Its later API tests had a test name with '' inside a single-quoted string, which would have broken the whole file, and AC-34 sent a past date, which by our order answers 422, not 409. Gemini hit the free-tier per-minute limits (250 000 input tokens, and 15 requests) several times, because it read the same files again and again.
+- Changed by hand: Replaced test/organizerService.test.js with a reviewed file; reverted the early API tests with git restore; fixed the AC-30 test name and the AC-34 date.
+
+## 2026-12-01 · Slice 4: seed, event details API and the pages
+- Goal: The seed link, two read APIs the pages need (event details with canManage, my clubs), the event page and the new/edit form.
+- Delegated: The seed change; the step C tests and code; the event page; the form and the New event button (gemini-3.5-flash-lite, four sessions).
+- Autonomy: As in exercise 3.
+- Checkpoints: The seed applied migration 005 to the real database and I checked the new club_organizers row in Neon. Step C: 2 API tests failed with 404 and the service file on a missing export before the code; 63 of 63 after. In the browser as Alice (organizer) and Bob (member): Alice created "Test meetup", changed its place, saw "Bob Member" under "Who is coming" and "49 of 50 places free"; Bob saw no Edit, no list and no New event, and /events/new told him only an organizer can create events; /events/999999 showed "This event does not exist".
+- Went wrong: In the step C tests the getEvent test only checked that the counts were numbers, the API tests used e-mails with capital letters (sign-in lowercases them, so the tests would have failed for the wrong reason), and one createEvent call had no options. In getEvent the agent wrote a fallback that could never run and used a misspelt column name.
+- Changed by hand: Added a sign-up and the exact values (1 signed up, 9 free) to the getEvent test; lowercased the e-mails; added the createEvent options; replaced the fallback line with `const signUpCount = row.sign_up_count;`.
+
+## 2026-12-02 · AC-36: an organizer cannot sign up for their own club's events
+- Goal: AC-36, decided after seeing Alice's Sign up button on her own events.
+- Delegated: The tests, then the code (gemini-3.5-flash-lite).
+- Autonomy: As in exercise 3.
+- Checkpoints: 2 tests failed first (the service test for org1, and the API answered 201 instead of 403); the test for an organizer of another club passed at once, as it should, because it guards that the new rule does not block other clubs. 66 of 66 after the code. In the browser Alice's Sign up on a Coding Club event showed "You organize this event".
+- Went wrong: Gemini hit the per-minute limit twice and read more files than the prompt allowed.
+- Changed by hand: Wrote AC-36, the Constraints line and the new UI line in SPEC.md.
+
+## What the agent did without being asked (slice 4)
+- migrations/005_club_organizers.sql: added a created_at column. Kept: harmless.
+- test/api.test.js: two AC-9 tests start their own server instead of using the shared one. Kept: they work and close it in finally.
+- src/services/eventService.js: listSignUpsForEvent locks the event row although it only reads; getEvent never shows fewer than 0 free places. Kept: harmless.
+- src/views/events.html: the event titles became links with the text colour and no underline, so they do not look like links. Kept for now; to fix in the exercise 4 UI pass.
+- src/data/: the new functions take the client as the last parameter with pool as the default, while the older ones take it first. Kept; noted as an inconsistency (my own instruction).
+- Dependencies: none added.

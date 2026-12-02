@@ -10,7 +10,8 @@ import {
   updateEvent,
   listSignUpsForEvent,
   getEvent,
-  listMyClubs
+  listMyClubs,
+  suggestEventDescription
 } from '../services/eventService.js';
 import {
   EventNotFound,
@@ -60,6 +61,15 @@ router.post('/api/events', requireAuth, async (req, res) => {
   try {
     const event = await createEvent(req.session.userId, req.body);
     res.status(201).json({ event });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.post('/api/events/describe', requireAuth, async (req, res) => {
+  try {
+    const result = await suggestEventDescription(req.session.userId, req.body);
+    res.json(result);
   } catch (err) {
     handleError(res, err);
   }

@@ -2,6 +2,7 @@ import { withTransaction } from '../data/db.js';
 import { findEventByIdForUpdate, findUpcomingEventsWithUserSignUps, insertEvent, updateEventById, findEventWithSignUpCount } from '../data/eventRepository.js';
 import { insertSignUp, findSignUpByIdWithEvent, deleteSignUp, countSignUpsForEvent, findSignUp, findSignUpNamesForEvent } from '../data/signUpsRepository.js';
 import { isOrganizerOfClub, findClubsOrganizedBy } from '../data/clubRepository.js';
+import { suggestDescription } from './describe.js';
 import {
   EventNotFound,
   EventInPast,
@@ -251,4 +252,16 @@ export async function getEvent(userId, eventId) {
 
 export async function listMyClubs(userId) {
   return await findClubsOrganizedBy(userId);
+}
+
+export async function suggestEventDescription(userId, data, options = {}) {
+  if (!data || !isValidPositiveInteger(data.clubId)) {
+    throw new InvalidEventInput();
+  }
+  const isOrg = await isOrganizerOfClub(userId, data.clubId);
+  if (!isOrg) {
+    throw new NotClubOrganizer();
+  }
+  const { title, eventDate, place, notes } = data;
+  return await suggestDescription({ title, eventDate, place, notes }, options);
 }

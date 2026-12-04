@@ -108,13 +108,13 @@ async function handle(msg) {
             return textResult(msg.id, 'No upcoming events', false);
           }
           const text = events.map(e => {
-            return `${e.id}: ${e.title}, ${e.event_date}, ${e.place}, ${e.freePlaces} free places`;
+            return `${e.id}: ${e.title}, ${new Date(e.date).toISOString()}, ${e.place}, ${e.freePlaces} free places`;
           }).join('\n');
           return textResult(msg.id, text, false);
         }
         if (name === 'get_event') {
           const { event } = await s.events.getEvent(user.id, args.id);
-          const text = `${event.title}, ${event.event_date}, ${event.place}, ${event.description}, ${event.signUpCount} of ${event.capacity} places taken`;
+          const text = `${event.title}, ${new Date(event.event_date).toISOString()}, ${event.place}, ${event.description}, ${event.signUpCount} of ${event.capacity} places taken`;
           return textResult(msg.id, text, false);
         }
         if (name === 'list_event_sign_ups') {

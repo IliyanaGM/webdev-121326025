@@ -359,6 +359,24 @@ test('AC-27: POST /api/auth/register with invalid email or short password answer
   assert.strictEqual(dbRes.rows.length, 0);
 });
 
+test('GET /api/auth/google when Google is not configured redirects to /login?error=google_unavailable', async () => {
+  const appInstance = createApp({ googleClient: { isConfigured: false } });
+  const serverInstance = await startServer(appInstance);
+
+  try {
+    const res = await fetch(`${serverInstance.baseUrl}/api/auth/google`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000)
+    });
+
+    assert.strictEqual(res.status, 302);
+    const location = res.headers.get('location');
+    assert.strictEqual(location, '/login?error=google_unavailable');
+  } finally {
+    await serverInstance.close();
+  }
+});
+
 test('GET /api/auth/google answers 302 and sets session cookie', async () => {
   const fakeGoogleClient = {
     buildAuthUrl(state) { return 'https://google.test/auth?state=' + state; }

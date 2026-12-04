@@ -117,6 +117,8 @@
       errorDiv.textContent = 'Sign-in with Google failed, please try again';
     } else if (errorParam === 'use_password') {
       errorDiv.textContent = 'Sign in with your password for this e-mail';
+    } else if (errorParam === 'google_unavailable') {
+      errorDiv.textContent = 'Sign-in with Google is not available right now, please sign in with your password.';
     }
 
     form.addEventListener('submit', async (e) => {

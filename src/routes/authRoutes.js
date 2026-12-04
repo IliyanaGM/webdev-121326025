@@ -81,6 +81,9 @@ export function createAuthRoutes(googleClient) {
   });
 
   router.get('/google', (req, res) => {
+    if (googleClient.isConfigured === false) {
+      return res.redirect('/login?error=google_unavailable');
+    }
     const state = crypto.randomBytes(16).toString('hex');
     req.session.oauthState = state;
     req.session.save((err) => {

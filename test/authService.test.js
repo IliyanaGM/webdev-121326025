@@ -4,6 +4,7 @@ import pool from '../src/data/db.js';
 import { resetDatabase, closePool, createClub, createEvent } from './helpers.js';
 import * as authService from '../src/services/authService.js';
 import * as eventService from '../src/services/eventService.js';
+import { createGoogleClient } from '../src/services/googleClient.js';
 import { EmailAlreadyExists, InvalidEmail, WeakPassword, UnverifiedEmailTaken, GoogleAuthError } from '../src/services/errors.js';
 
 test.before(async () => {
@@ -164,4 +165,15 @@ test('account created through Google has no password: authenticateUser throws Wr
     },
     /Wrong e-mail or password/
   );
+});
+
+test('createGoogleClient sets isConfigured correctly based on inputs', () => {
+  const clientConfigured = createGoogleClient({ clientId: 'id', clientSecret: 'secret', redirectUri: 'uri' });
+  assert.strictEqual(clientConfigured.isConfigured, true);
+
+  const clientEmpty = createGoogleClient({ clientId: '', clientSecret: 'secret', redirectUri: 'uri' });
+  assert.strictEqual(clientEmpty.isConfigured, false);
+
+  const clientUndefined = createGoogleClient({ clientId: undefined, clientSecret: 'secret', redirectUri: 'uri' });
+  assert.strictEqual(clientUndefined.isConfigured, false);
 });

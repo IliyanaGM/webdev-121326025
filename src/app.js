@@ -44,7 +44,7 @@ export function createApp({ googleClient } = {}) {
   const client = googleClient || createGoogleClient({
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    redirectUri: process.env.PUBLIC_BASE_URL + '/api/auth/google/callback'
+    redirectUri: process.env.PUBLIC_BASE_URL ? process.env.PUBLIC_BASE_URL + '/api/auth/google/callback' : undefined
   });
 
   app.use('/api/auth', createAuthRoutes(client));

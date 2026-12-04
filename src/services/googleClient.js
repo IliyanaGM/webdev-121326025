@@ -1,5 +1,9 @@
 export function createGoogleClient({ clientId, clientSecret, redirectUri }) {
+  const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
+  const isConfigured = isFilled(clientId) && isFilled(clientSecret) && isFilled(redirectUri);
+
   return {
+    isConfigured,
     buildAuthUrl(state) {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       url.searchParams.set('client_id', clientId);

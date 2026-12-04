@@ -1,3 +1,4 @@
+import './checkEnv.js';
 import app from './app.js';
 import { runMigrations } from './data/migrate.js';
 import { runSeeds } from './data/seed.js';

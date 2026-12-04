@@ -7,7 +7,7 @@ export async function resetDatabase() {
   await runMigrations();
   const client = await pool.connect();
   try {
-    await client.query('TRUNCATE sign_ups, events, clubs, users, club_organizers RESTART IDENTITY CASCADE;');
+    await client.query('TRUNCATE sign_ups, events, clubs, users, club_organizers, mcp_tokens RESTART IDENTITY CASCADE;');
   } finally {
     client.release();
   }

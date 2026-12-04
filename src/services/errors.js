@@ -109,3 +109,10 @@ export class OrganizerCannotSignUp extends Error {
     this.name = 'OrganizerCannotSignUp';
   }
 }
+
+export class UserNotFound extends Error {
+  constructor(message = 'No user with that e-mail') {
+    super(message);
+    this.name = 'UserNotFound';
+  }
+}

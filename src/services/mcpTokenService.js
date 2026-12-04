@@ -1,6 +1,6 @@
 import crypto, { createHash } from 'node:crypto';
 import { findUserByEmail } from '../data/userRepository.js';
-import { insertMcpToken, findUserByTokenHash } from '../data/mcpTokenRepository.js';
+import { insertMcpToken, findUserByTokenHash } from '../data/tokenRepository.js';
 import { UserNotFound } from './errors.js';
 
 export async function createMcpToken(email) {

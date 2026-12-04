@@ -50,6 +50,8 @@ Club events.
 | get_event | Returns one event by its id, with its description, limit of places and number of sign-ups. Use it after you know the id, for the details of one event. | Any signed-in member or organizer |
 | list_event_sign_ups | Lists the names of the members signed up for one event by its id. Use it only when an organizer asks who is coming. | Only an organizer of that event's club |
 
+- Who is calling: the server reads `MCP_TOKEN` from the environment. The token belongs to one user: only its SHA-256 hash is stored in `mcp_tokens`, and `npm run mcp:token -- <e-mail>` creates a new one and shows it once. Every tool call runs as that user through the same service functions the HTTP API calls, so the same rules apply; with no token or an unknown token every project tool answers with an error.
+
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
 - Plain HTML, CSS and JavaScript, served by Express; the pages call the REST API with `fetch`.

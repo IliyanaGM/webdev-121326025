@@ -128,7 +128,7 @@ Where the code does not match the layers
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
 | --- | --- |
-| AC-1 |  |
+| AC-1 | test/slice1.test.js "AC-1: GET /api/events returns only future events sorted by date with freePlaces" |
 | AC-2 | test/eventService.test.js "AC-2: sign-up adds one row…"; test/api.test.js "AC-2: POST … answers 201" |
 | AC-3 | test/eventService.test.js "AC-3: full event throws EventFull…"; test/api.test.js "AC-3: … full event answers 409" |
 | AC-4 | test/eventService.test.js "AC-4 and AC-22: a second sign-up throws AlreadySignedUp…" |
@@ -140,11 +140,11 @@ Where the code does not match the layers
 | AC-10 | test/authService.test.js "AC-10: Google sign-in links existing account with same verified e-mail…" |
 | AC-11 | test/eventService.test.js "AC-11: two signUpForEvent calls at the same time…"; test/api.test.js "AC-11: … one 201, one 409" |
 | AC-12 | test/describe.test.js "AC-12: …" (6 tests with fake clients: text, 429, empty answer, timeout, 80-word cut, no key); test/organizerService.test.js "AC-12: suggestEventDescription by a member throws NotClubOrganizer…" and "AC-12: … by the organizer, with a fake client…"; test/api.test.js "AC-12: with process.env.GEMINI_API_KEY set to '' … answers 200 with suggestion null…" |
-| AC-13 |  |
-| AC-14 |  |
-| AC-15 |  |
-| AC-16 |  |
-| AC-17 |  |
+| AC-13 | test/slice1.test.js "AC-13: GET /events without a cookie answers 302…" |
+| AC-14 | test/slice1.test.js "AC-14: POST /api/auth/login with a seeded e-mail and a wrong password answers 401…" |
+| AC-15 | test/slice1.test.js "AC-15: after runSeeds()…" |
+| AC-16 | test/slice1.test.js "AC-16: sign in, POST /api/auth/logout…" |
+| AC-17 | test/slice1.test.js "AC-17: calling runSeeds() twice…" |
 | AC-18 | test/authService.test.js "AC-18: registerUser creates a user with bcrypt hash…"; test/api.test.js "AC-18: POST /api/auth/register answers 201…" |
 | AC-19 | test/authService.test.js "AC-19: new verified profile creates user with google_id…"; test/api.test.js "AC-19: new user registration via Google Sign-In" |
 | AC-20 | test/eventService.test.js "AC-20: … throw EventNotFound"; test/api.test.js "AC-20: … answer 404" |
@@ -196,3 +196,14 @@ Where the code does not match the layers
 - Missed: the spec did not say in which time zone the date goes to the model. The date was sent in UTC, so the model wrote 9:08 for an event at 11:08; the button now sends the date as the organizer sees it. It also did not say plain text: the first answer used Markdown asterisks; the prompt now asks for plain text.
 - Interpreted differently: the "short notes" are a separate field under the description, marked "Not saved", so they never end up in the event.
 - Changed: named the model and the reason, what leaves the app, and that only an organizer of the club may call it, before building.
+
+### MCP tools
+- Passed: the three tools in the MCP table call the same service functions as the HTTP API (`getUpcomingEvents`, `getEvent`, `listSignUpsForEvent`), so the same rules apply; the token tests in test/mcpToken.test.js check that only the SHA-256 hash is stored (79 tests at that point). Checked by hand with a token kept only in the shell: with Alice's token the tools listed the events, showed "1 of 50 places taken" and the name "Bob Member"; with Bob's token `list_event_sign_ups` answered "Only an organizer of this club can do that"; with no token every tool answered "Not signed in".
+- Missed: migration 006 had reached only the test database, so the first live run failed with "relation mcp_tokens does not exist"; fixed with `npm run migrate` on the real one. `getUpcomingEvents` returns `date`, not `event_date`, so the list first showed "undefined" for every date; the tools now print the date with `toISOString()`.
+- Interpreted differently: the exercise 3 self-check reads every `.js` file with "mcp" in its path for SQL, so the SQL file for tokens counted as "the MCP server writes its own queries"; renamed it `src/data/tokenRepository.js`. The SQL stays in `src/data/`, as the layers require.
+- Changed: added the "Who is calling" line under the MCP table before building.
+
+### Slice 1 tests (AC-1, AC-13 to AC-17)
+- Passed: all six tests in test/slice1.test.js passed at once, because the code was built in exercise 2 (85 tests in all). AC-1 inserts events out of date order and checks that they come back sorted.
+- To show the tests bite: with `ON CONFLICT (name) DO NOTHING` removed from the seed, only AC-17 failed (duplicate key `clubs_name_key`); restored with `git restore`.
+- Changed: nothing in the spec.

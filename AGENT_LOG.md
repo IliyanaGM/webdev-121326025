@@ -253,3 +253,35 @@ Changed during review: rights are checked before the input (create: clubId forma
 - Checkpoints: Red before green: describe.test.js failed on the missing module, organizerService.test.js on the missing export, the AC-12 API test with 404; 75 of 75 after. node checks/ex3.mjs: all five model checks pass. By hand with the real key: a description appeared; with `GEMINI_API_KEY=` empty: the fallback note, and my own text stayed in the field.
 - Went wrong: In the tests the agent restored the key with `process.env.GEMINI_API_KEY = oldKey`, which turns a missing key into the string "undefined"; its "never answers" fake waited 5 seconds with a timer that kept the test file running. It then tried to append tests through the shell with a heredoc, which would have turned `$1` in the SQL into nothing. The first prompt in describe.js copied my instruction word for word ("…then the lines Title, Date, Place, Notes"). In the real test the answer used Markdown and said 9:08 for 11:08, because the date was sent in UTC.
 - Changed by hand: Had the agent restore the key with delete when it was missing and use a promise that never resolves; refused the shell heredoc and had it use the edit tool; had the prompt rewritten to "…in plain text without Markdown. Reply with the description only."; the button now sends the date with toLocaleString. Wrote the model section of SPEC.md (model, reason, what leaves the app, organizer-only).
+
+## 2026-12-04 · MCP: a token per user (migration 006, service, script)
+- Goal: The MCP server must act as one real user, so the same rights apply as on the site.
+- Delegated: The tests first (test/mcpToken.test.js), then migration 006 (`mcp_tokens` with the token hash and the user), mcpTokenService (createMcpToken, findUserByMcpToken), the data file, the UserNotFound error and the `npm run mcp:token` script (gemini-3.5-flash-lite).
+- Autonomy: As in exercise 3.
+- Checkpoints: The 4 token tests failed before the code and passed after it; 79 of 79; commit 8c3e265.
+- Went wrong: The agent's first test only checked that some value was stored, not that it was the hash of the token. Its package.json edit set off Gemini's general warning about changing a build file.
+- Changed by hand: Had the agent make the test check that the stored value equals sha256(token); checked that the package.json diff is only the one "mcp:token" line. Wrote the "Who is calling" line in SPEC.md (commit b89f7c9).
+
+## 2026-12-04 · MCP: server.js calls the real services
+- Goal: Three tools (list_upcoming_events, get_event, list_event_sign_ups) through the same service functions as the HTTP API.
+- Delegated: mcp-server/server.js (same session as the token).
+- Autonomy: As in exercise 3.
+- Checkpoints: Read the whole file before allowing it; the MCP check 12 of 12; node checks/ex3.mjs.
+- Went wrong: The first version treated getEvent's answer `{ event, canManage }` as the event itself, guessed field names with `??` chains, and quit as soon as stdin closed, before the pending tool calls had answered. Then ex3 reported "MCP server writes its own queries": the check reads every .js file with "mcp" in its path, so src/data/mcpTokenRepository.js (SQL) counted as part of the server.
+- Changed by hand: All three server faults were fixed through the agent after my review. I renamed the SQL file to src/data/tokenRepository.js (git mv and sed for the import); ex3 then 17 of 18, only the slice 1 tests missing. Commit d4cc436.
+
+## 2026-12-04 · MCP: live check and the date fix
+- Goal: Try the tools for real, as Alice and as Bob.
+- Delegated: Only the date fix in server.js (a new short session, gemini-3.5-flash-lite).
+- Autonomy: As in exercise 3; the token lived only in the shell (`export MCP_TOKEN=…`), never in a file, in the chat or in the agent.
+- Checkpoints: With Alice's token: the events list, get_event 9 → "1 of 50 places taken", list_event_sign_ups 9 → "Bob Member". With Bob's token: "Only an organizer of this club can do that". With no token: "Not signed in".
+- Went wrong: The token script first failed with "relation mcp_tokens does not exist", because migration 006 had reached only the test database. The list showed "undefined" for every date, because getUpcomingEvents returns `date`, not `event_date`.
+- Changed by hand: Ran npm run migrate on the real database. The agent changed both tools to `new Date(e.date).toISOString()` (+2 −2).
+
+## 2026-12-04 · Slice 1 tests (AC-1, AC-13 to AC-17)
+- Goal: Tests for the slice 1 criteria, which were built in exercise 2 without tests.
+- Delegated: test/slice1.test.js (a new session, gemini-3.5-flash-lite).
+- Autonomy: As in exercise 3.
+- Checkpoints: Read the file before allowing it; AC-1 inserts events out of date order and checks that they come back sorted. All six passed at once, because the code already existed; 85 of 85; commit 6f90038. Bite check: with `ON CONFLICT (name) DO NOTHING` removed from the seed, only AC-17 failed (duplicate key clubs_name_key); then git restore. node checks/ex3.mjs: 18 of 18.
+- Went wrong: Nothing in this session.
+- Changed by hand: The bite check and the restore.

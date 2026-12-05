@@ -11,8 +11,12 @@ import { createGoogleClient } from './services/googleClient.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export function createApp({ googleClient, pingDatabase: customPingDatabase } = {}) {
+export function createApp({ googleClient, pingDatabase: customPingDatabase, secureCookies = process.env.NODE_ENV === 'production' } = {}) {
   const app = express();
+
+  if (secureCookies) {
+    app.set('trust proxy', 1);
+  }
 
   const checkDb = customPingDatabase || pingDatabase;
 
@@ -41,7 +45,8 @@ export function createApp({ googleClient, pingDatabase: customPingDatabase } = {
       saveUninitialized: false,
       cookie: {
         httpOnly: true,
-        sameSite: 'lax'
+        sameSite: 'lax',
+        secure: secureCookies
       }
     })
   );

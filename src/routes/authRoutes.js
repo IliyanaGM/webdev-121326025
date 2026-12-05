@@ -80,7 +80,7 @@ export function createAuthRoutes(googleClient) {
     }
   });
 
-  router.get('/google', (req, res) => {
+  router.get('/google', (req, res, next) => {
     if (googleClient.isConfigured === false) {
       return res.redirect('/login?error=google_unavailable');
     }
@@ -91,7 +91,11 @@ export function createAuthRoutes(googleClient) {
         console.error('Failed to save session for Google OAuth state:', err);
         return res.redirect('/login?error=google');
       }
-      res.redirect(googleClient.buildAuthUrl(state));
+      try {
+        res.redirect(googleClient.buildAuthUrl(state));
+      } catch (e) {
+        next(e);
+      }
     });
   });
 

@@ -5,6 +5,14 @@ const pool = new Pool({
   connectionString: process.env.NODE_ENV === 'test' ? process.env.TEST_DATABASE_URL : process.env.DATABASE_URL,
 });
 
+pool.on('error', (err) => {
+  console.error('Unexpected error on idle database client', err);
+});
+
+export async function pingDatabase() {
+  await pool.query('SELECT 1');
+}
+
 export async function withTransaction(fn) {
   const client = await pool.connect();
   try {

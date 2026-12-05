@@ -78,11 +78,12 @@ export function createApp({ googleClient, pingDatabase: customPingDatabase } = {
     if (res.headersSent) {
       return next(err);
     }
-    console.error(err);
     const status = err.status || err.statusCode;
     if (status && status >= 400 && status < 500) {
+      console.error(`Request error ${status} ${err.type ?? err.name}`);
       return res.status(status).json({ error: 'BadRequest', message: 'The request could not be read.' });
     }
+    console.error(err);
     res.status(500).json({ error: 'ServerError', message: 'Something went wrong on our side, please try again.' });
   });
 

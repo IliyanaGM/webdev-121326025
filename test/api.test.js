@@ -1115,3 +1115,64 @@ test('AC-12: with process.env.GEMINI_API_KEY set to \'\' (restore in finally), t
     else process.env.GEMINI_API_KEY = oldKey;
   }
 });
+
+test('POST /api/auth/login with empty JSON body answers 401', async () => {
+  await resetDatabase();
+  const res = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({})
+  });
+  assert.strictEqual(res.status, 401);
+});
+
+test('GET /api/auth/me signed in returns 200 with user email and no password_hash, no cookie returns 401', async () => {
+  await resetDatabase();
+  await createUser('me@example.com', 'member', 'Password123!');
+  const cookie = await signIn(baseUrl, 'me@example.com', 'Password123!');
+
+  const resNoCookie = await fetch(`${baseUrl}/api/auth/me`);
+  assert.strictEqual(resNoCookie.status, 401);
+
+  const res = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Cookie: cookie }
+  });
+  assert.strictEqual(res.status, 200);
+  const data = await res.json();
+  assert.ok(data.user);
+  assert.strictEqual(data.user.email, 'me@example.com');
+  assert.strictEqual(data.user.password_hash, undefined);
+  assert.ok(!('password_hash' in data.user));
+});
+
+test('POST /api/auth/register without email answers 422 InvalidEmail', async () => {
+  await resetDatabase();
+  const res = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'Password123!' })
+  });
+  assert.strictEqual(res.status, 422);
+  const data = await res.json();
+  assert.strictEqual(data.error, 'InvalidEmail');
+});
+
+test('POST /api/events/describe by organizer without clubId answers 422 InvalidEventInput', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const org = await createUser('org@example.com', 'organizer', 'Password123!');
+  await makeOrganizer(org.id, club.id);
+  const cookie = await signIn(baseUrl, 'org@example.com', 'Password123!');
+
+  const res = await fetch(`${baseUrl}/api/events/describe`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Cookie': cookie
+    },
+    body: JSON.stringify({ title: 'Event', eventDate: new Date(Date.now() + 86400000).toISOString(), place: 'Here' })
+  });
+  assert.strictEqual(res.status, 422);
+  const data = await res.json();
+  assert.strictEqual(data.error, 'InvalidEventInput');
+});

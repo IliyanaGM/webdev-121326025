@@ -71,3 +71,16 @@ test('createMcpToken throws UserNotFound for non-existent email', async () => {
     }
   );
 });
+
+test('createMcpToken throws UserNotFound for undefined email', async () => {
+  await resetDatabase();
+  await assert.rejects(
+    async () => {
+      await mcpTokenService.createMcpToken(undefined);
+    },
+    (err) => {
+      assert.strictEqual(err.name, 'UserNotFound');
+      return true;
+    }
+  );
+});

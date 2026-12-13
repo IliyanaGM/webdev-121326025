@@ -61,13 +61,6 @@ export class EmailAlreadyExists extends Error {
   }
 }
 
-export class InvalidState extends Error {
-  constructor(message = 'Sign-in with Google failed, please try again') {
-    super(message);
-    this.name = 'InvalidState';
-  }
-}
-
 export class UnverifiedEmailTaken extends Error {
   constructor(message = 'Sign in with your password for this e-mail') {
     super(message);

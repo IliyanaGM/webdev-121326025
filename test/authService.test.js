@@ -177,3 +177,34 @@ test('createGoogleClient sets isConfigured correctly based on inputs', () => {
   const clientUndefined = createGoogleClient({ clientId: undefined, clientSecret: 'secret', redirectUri: 'uri' });
   assert.strictEqual(clientUndefined.isConfigured, false);
 });
+
+test('registerUser concurrent calls with same email handle 23505 and throw EmailAlreadyExists', async () => {
+  await resetDatabase();
+  const results = await Promise.allSettled([
+    authService.registerUser({ email: 'concurrent@example.com', password: 'Password123!' }),
+    authService.registerUser({ email: 'concurrent@example.com', password: 'Password123!' })
+  ]);
+  const fulfilled = results.filter(r => r.status === 'fulfilled');
+  const rejected = results.filter(r => r.status === 'rejected');
+  assert.strictEqual(fulfilled.length, 1);
+  assert.strictEqual(rejected.length, 1);
+  assert.ok(rejected[0].reason instanceof EmailAlreadyExists);
+
+  const dbRes = await pool.query('SELECT * FROM users WHERE email = $1', ['concurrent@example.com']);
+  assert.strictEqual(dbRes.rows.length, 1);
+});
+
+test('signInWithGoogle with profile missing email rejects with GoogleAuthError', async () => {
+  await resetDatabase();
+  const fakeClient = {
+    async getProfile(code) {
+      return { sub: '1' };
+    }
+  };
+  await assert.rejects(
+    async () => {
+      await authService.signInWithGoogle('code', fakeClient);
+    },
+    GoogleAuthError
+  );
+});

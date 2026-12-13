@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
-import { resetDatabase, createUser, createClub, createEvent, closePool } from './helpers.js';
+import { resetDatabase, createUser, createClub, createEvent, closePool, makeOrganizer } from './helpers.js';
 import * as eventService from '../src/services/eventService.js';
 import {
   EventNotFound,
@@ -9,7 +9,8 @@ import {
   EventFull,
   AlreadySignedUp,
   SignUpNotFound,
-  NotOwner
+  NotOwner,
+  InvalidEventInput
 } from '../src/services/errors.js';
 
 test.before(async () => {
@@ -227,4 +228,22 @@ test('getUpcomingEvents(userId) returns mySignUpId for an event I am signed up f
   events = await eventService.getUpcomingEvents(user.id);
   assert.strictEqual(events.length, 1);
   assert.strictEqual(events[0].mySignUpId, signUp.id);
+});
+
+test('updateEvent with null data rejects InvalidEventInput and does not change row', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const org = await createUser('org@example.com', 'organizer');
+  await makeOrganizer(org.id, club.id);
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+
+  await assert.rejects(
+    async () => {
+      await eventService.updateEvent(org.id, event.id, null);
+    },
+    InvalidEventInput
+  );
+
+  const dbRes = await pool.query('SELECT title FROM events WHERE id = $1', [event.id]);
+  assert.strictEqual(dbRes.rows[0].title, event.title);
 });

@@ -61,10 +61,6 @@ Notes: ${notes || ''}`;
 
     const words = trimmed.split(/\s+/);
     const suggestion = words.slice(0, 80).join(' ');
-    if (!suggestion) {
-      return { suggestion: null, message: FALLBACK };
-    }
-
     return { suggestion };
   } catch (err) {
     clearTimeout(timerId);

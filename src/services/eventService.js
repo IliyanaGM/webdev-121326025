@@ -162,15 +162,7 @@ export async function signUpForEvent(userId, eventId) {
       throw new EventFull();
     }
 
-    try {
-      const signUp = await insertSignUp(client, userId, eventId);
-      return signUp;
-    } catch (dbErr) {
-      if (dbErr.code === '23505') {
-        throw new AlreadySignedUp();
-      }
-      throw dbErr;
-    }
+    return await insertSignUp(client, userId, eventId);
   });
 }
 

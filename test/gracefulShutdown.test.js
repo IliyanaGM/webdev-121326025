@@ -26,6 +26,24 @@ test('Server shuts down gracefully on SIGTERM and exits 0', async () => {
       }
     }, 30000);
 
+    let shutdownTimeout;
+
+    child.on('exit', (code, signal) => {
+      exited = true;
+      clearTimeout(startupTimeout);
+      if (shutdownTimeout) clearTimeout(shutdownTimeout);
+      if (!listening) {
+        reject(new Error(`Server exited with code ${code} before starting. stderr: ${stderr}, stdout: ${stdout}`));
+        return;
+      }
+      try {
+        assert.strictEqual(code, 0, `Expected exit code 0, got ${code}. stderr: ${stderr}, stdout: ${stdout}`);
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
+    });
+
     child.stdout.on('data', (data) => {
       stdout += data.toString();
       if (stdout.includes('Server listening') && !listening) {
@@ -35,23 +53,12 @@ test('Server shuts down gracefully on SIGTERM and exits 0', async () => {
         // Send SIGTERM
         child.kill('SIGTERM');
 
-        const shutdownTimeout = setTimeout(() => {
+        shutdownTimeout = setTimeout(() => {
           if (!exited) {
             child.kill('SIGKILL');
             reject(new Error(`Server did not exit within 10s of SIGTERM. stdout: ${stdout}, stderr: ${stderr}`));
           }
         }, 10000);
-
-        child.on('exit', (code, signal) => {
-          exited = true;
-          clearTimeout(shutdownTimeout);
-          try {
-            assert.strictEqual(code, 0, `Expected exit code 0, got ${code}. stderr: ${stderr}, stdout: ${stdout}`);
-            resolve();
-          } catch (err) {
-            reject(err);
-          }
-        });
       }
     });
 

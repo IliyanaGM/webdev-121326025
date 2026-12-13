@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "NODE_ENV=test node --test --test-concurrency=1 'test/**/*.test.js' && node mcp-server/check.mjs -- npm run --silent mcp",
+    "coverage": "NODE_ENV=test node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-exclude='test/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 'test/**/*.test.js' && NODE_ENV=test node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='test/**' --test-coverage-lines=80 'test/**/*.test.js'",
     "mcp": "node mcp-server/server.js",
     "start": "node src/server.js",
     "migrate": "node src/data/runMigrate.js",

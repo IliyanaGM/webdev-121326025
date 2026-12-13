@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import pool from './db.js';
 
-export async function runSeeds() {
+export async function runSeeds({ demoUsers = process.env.NODE_ENV !== 'production', organizerEmail = process.env.ORGANIZER_EMAIL } = {}) {
   const client = await pool.connect();
   try {
     // Seed club
@@ -13,29 +13,46 @@ export async function runSeeds() {
     const clubRes = await client.query('SELECT id FROM clubs WHERE name = $1', ['Coding Club']);
     const clubId = clubRes.rows[0].id;
 
-    // Seed users (organizer and member) with password "Password123!"
-    const passwordHash = await bcrypt.hash('Password123!', 10);
+    if (demoUsers) {
+      // Seed users (organizer and member) with password "Password123!"
+      const passwordHash = await bcrypt.hash('Password123!', 10);
 
-    await client.query(`
-      INSERT INTO users (email, password_hash, name, role)
-      VALUES 
-        ('organizer@example.com', $1, 'Alice Organizer', 'organizer'),
-        ('member@example.com', $1, 'Bob Member', 'member')
-      ON CONFLICT (email) DO NOTHING;
-    `, [passwordHash]);
+      await client.query(`
+        INSERT INTO users (email, password_hash, name, role)
+        VALUES 
+          ('organizer@example.com', $1, 'Alice Organizer', 'organizer'),
+          ('member@example.com', $1, 'Bob Member', 'member')
+        ON CONFLICT (email) DO NOTHING;
+      `, [passwordHash]);
 
-    // Rights come only from club_organizers, never from users.role
-    await client.query(`
-      INSERT INTO club_organizers (club_id, user_id)
-      SELECT $1, id FROM users WHERE email = 'organizer@example.com'
-      ON CONFLICT (club_id, user_id) DO NOTHING;
-    `, [clubId]);
+      // Rights come only from club_organizers, never from users.role
+      await client.query(`
+        INSERT INTO club_organizers (club_id, user_id)
+        SELECT $1, id FROM users WHERE email = 'organizer@example.com'
+        ON CONFLICT (club_id, user_id) DO NOTHING;
+      `, [clubId]);
+    }
 
-    // Seed events: 3 future events, 1 past event
+    if (organizerEmail) {
+      const normalizedEmail = organizerEmail.trim().toLowerCase();
+      const userRes = await client.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
+      if (userRes.rows.length > 0) {
+        const userId = userRes.rows[0].id;
+        await client.query(`
+          INSERT INTO club_organizers (club_id, user_id)
+          VALUES ($1, $2)
+          ON CONFLICT (club_id, user_id) DO NOTHING;
+        `, [clubId, userId]);
+      } else {
+        console.log(`Organizer email not found in users: ${organizerEmail}`);
+      }
+    }
+
+    // Seed events: 3 future events (30, 45, 60 days), 1 past event
     const now = new Date();
-    const future1 = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
-    const future2 = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
-    const future3 = new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000);
+    const future1 = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const future2 = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
+    const future3 = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
     const past1 = new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000);
 
     const eventsCount = await client.query('SELECT COUNT(*) FROM events WHERE club_id = $1', [clubId]);

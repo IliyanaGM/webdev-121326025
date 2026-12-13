@@ -198,13 +198,13 @@ export async function getUpcomingEvents(userId = null) {
     .filter(row => new Date(row.event_date) > now)
     .sort((a, b) => new Date(a.event_date) - new Date(b.event_date))
     .map(row => {
-      const freePlaces = row.capacity - parseInt(row.sign_ups_count || 0, 10);
+      const freePlaces = row.capacity - parseInt(row.sign_ups_count, 10);
       return {
         id: row.id,
         title: row.title,
         date: row.event_date,
         place: row.place,
-        freePlaces: freePlaces >= 0 ? freePlaces : 0,
+        freePlaces,
         mySignUpId: row.my_sign_up_id || null
       };
     });
@@ -236,7 +236,7 @@ export async function getEvent(userId, eventId) {
       place: row.place,
       capacity: row.capacity,
       signUpCount,
-      freePlaces: freePlaces >= 0 ? freePlaces : 0
+      freePlaces
     },
     canManage
   };

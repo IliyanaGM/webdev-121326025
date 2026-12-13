@@ -232,3 +232,17 @@ test('defaultClient.generate empty or malformed json response returns empty stri
     else process.env.GEMINI_API_KEY = oldKey;
   }
 });
+
+test('suggestDescription without notes, with a fake client that captures the prompt: the prompt ends with "Notes: " and does not contain "undefined"', async () => {
+  let capturedPrompt = '';
+  const fakeClient = {
+    async generate(prompt) {
+      capturedPrompt = prompt;
+      return 'Description text';
+    }
+  };
+  const data = { title: 'Movie Night', eventDate: '2026-12-15T18:00:00Z', place: 'Auditorium' };
+  await suggestDescription(data, { client: fakeClient });
+  assert.ok(capturedPrompt.endsWith('Notes: '));
+  assert.strictEqual(capturedPrompt.includes('undefined'), false);
+});

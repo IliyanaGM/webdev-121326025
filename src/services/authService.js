@@ -40,11 +40,6 @@ export async function registerUser({ email, password, name }) {
     throw new WeakPassword();
   }
 
-  const existing = await findUserByEmail(trimmedEmail);
-  if (existing) {
-    throw new EmailAlreadyExists();
-  }
-
   const passwordHash = await bcrypt.hash(password, 10);
 
   let userName = name ? name.trim() : '';

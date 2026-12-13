@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
 import { resetDatabase, closePool, createClub, createEvent } from './helpers.js';
@@ -207,4 +207,39 @@ test('signInWithGoogle with profile missing email rejects with GoogleAuthError',
     },
     GoogleAuthError
   );
+});
+
+test('registerUser with name \'  Iliyana  \' stores name \'Iliyana\'', async () => {
+  await resetDatabase();
+  const user = await authService.registerUser({ email: 'iliyana@example.com', password: 'Password123!', name: '  Iliyana  ' });
+  assert.strictEqual(user.name, 'Iliyana');
+});
+
+test('signInWithGoogle with a fake profile { sub: \'g-2\', email: \'noname@example.com\', emailVerified: true } and no name creates a user named \'noname\'', async () => {
+  await resetDatabase();
+  const fakeClient = {
+    async getProfile() {
+      return { sub: 'g-2', email: 'noname@example.com', emailVerified: true };
+    }
+  };
+  const user = await authService.signInWithGoogle('code-noname', fakeClient);
+  assert.strictEqual(user.name, 'noname');
+});
+
+test('registerUser rethrows database errors other than 23505', async () => {
+  mock.method(pool, 'query', async () => {
+    const err = new Error('Database error');
+    err.code = 'XX000';
+    throw err;
+  });
+  try {
+    await assert.rejects(
+      async () => {
+        await authService.registerUser({ email: 'dberror@example.com', password: 'Password123!' });
+      },
+      (err) => err.code === 'XX000' && !(err instanceof EmailAlreadyExists)
+    );
+  } finally {
+    mock.restoreAll();
+  }
 });

@@ -112,3 +112,21 @@ test('GET /api/auth/google with throwing buildAuthUrl answers 500 without stack 
     await server.close();
   }
 });
+
+test('responses do not reveal the server technology', async () => {
+  const app = createApp();
+  const server = await startTestServer(app);
+  try {
+    const resHealth = await fetch(`${server.baseUrl}/health`, {
+      signal: AbortSignal.timeout(5000)
+    });
+    assert.strictEqual(resHealth.headers.get('x-powered-by'), null);
+
+    const resNotFound = await fetch(`${server.baseUrl}/no-such-page`, {
+      signal: AbortSignal.timeout(5000)
+    });
+    assert.strictEqual(resNotFound.headers.get('x-powered-by'), null);
+  } finally {
+    await server.close();
+  }
+});

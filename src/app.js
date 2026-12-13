@@ -13,6 +13,7 @@ const __dirname = path.dirname(__filename);
 
 export function createApp({ googleClient, pingDatabase: customPingDatabase, secureCookies = process.env.NODE_ENV === 'production' } = {}) {
   const app = express();
+  app.disable('x-powered-by');
 
   if (secureCookies) {
     app.set('trust proxy', 1);

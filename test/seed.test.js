@@ -52,7 +52,7 @@ test('seeded future events are 30, 45, and 60 days ahead', async () => {
 
   const eventsRes = await pool.query('SELECT event_date FROM events ORDER BY event_date ASC');
   // 1 past event, 3 future events
-  assert.strictEqual(eventsRes.rows.length, 5);
+  assert.strictEqual(eventsRes.rows.length, 4);
 
   const now = new Date();
   // Filter future events (event_date > now)

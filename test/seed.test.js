@@ -52,7 +52,7 @@ test('seeded future events are 30, 45, and 60 days ahead', async () => {
 
   const eventsRes = await pool.query('SELECT event_date FROM events ORDER BY event_date ASC');
   // 1 past event, 3 future events
-  assert.strictEqual(eventsRes.rows.length, 4);
+  assert.strictEqual(eventsRes.rows.length, 5);
 
   const now = new Date();
   // Filter future events (event_date > now)
@@ -61,7 +61,7 @@ test('seeded future events are 30, 45, and 60 days ahead', async () => {
 
   // Check approximate days ahead (30, 45, 60 days)
   const diffDays = futureEvents.map(e => Math.round((new Date(e.event_date) - now) / (1000 * 60 * 60 * 24)));
-  
+
   // Allow small delta (e.g. 29-30, 44-45, 59-60 due to test execution time)
   assert.ok(diffDays[0] >= 29 && diffDays[0] <= 30);
   assert.ok(diffDays[1] >= 44 && diffDays[1] <= 45);

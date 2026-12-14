@@ -1,14 +1,16 @@
 :root {
-  --color-primary: #0056b3;
-  --color-primary-hover: #004085;
+  --color-primary: #4338ca;
+  --color-primary-hover: #3730a3;
   --color-on-primary: #ffffff;
   --color-secondary-disabled: #5c636a;
   
   --color-text: #212529;
   --color-muted: #5c636a;
-  --color-bg: #f8f9fa;
+  --color-bg: #f4f5f9;
   --color-card-bg: #ffffff;
   --color-border: #dee2e6;
+  --color-header-bg: #1e2a4a;
+  --color-on-header: #ffffff;
   
   --color-danger: #b02a37;
   --color-danger-bg: #f8d7da;

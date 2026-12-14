@@ -247,3 +247,21 @@ test('updateEvent with null data rejects InvalidEventInput and does not change r
   const dbRes = await pool.query('SELECT title FROM events WHERE id = $1', [event.id]);
   assert.strictEqual(dbRes.rows[0].title, event.title);
 });
+
+test('getUpcomingEvents returns isOrganizer true for organizer and false for member', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+  const organizer = await createUser('organizer@example.com', 'organizer');
+  const member = await createUser('member@example.com', 'member');
+  await makeOrganizer(organizer.id, club.id);
+
+  const orgEvents = await eventService.getUpcomingEvents(organizer.id);
+  const memberEvents = await eventService.getUpcomingEvents(member.id);
+
+  const orgEv = orgEvents.find(e => e.id === event.id);
+  const memEv = memberEvents.find(e => e.id === event.id);
+
+  assert.strictEqual(orgEv.isOrganizer, true);
+  assert.strictEqual(memEv.isOrganizer, false);
+});

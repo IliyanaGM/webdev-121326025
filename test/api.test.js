@@ -1176,3 +1176,31 @@ test('POST /api/events/describe by organizer without clubId answers 422 InvalidE
   const data = await res.json();
   assert.strictEqual(data.error, 'InvalidEventInput');
 });
+
+test('GET /api/events returns isOrganizer true for organizer and false for member', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+  const organizer = await createUser('org@example.com', 'organizer', 'Password123!');
+  const member = await createUser('mem@example.com', 'member', 'Password123!');
+  await makeOrganizer(organizer.id, club.id);
+
+  const orgCookie = await signIn(baseUrl, 'org@example.com', 'Password123!');
+  const memCookie = await signIn(baseUrl, 'mem@example.com', 'Password123!');
+
+  const resOrg = await fetch(`${baseUrl}/api/events`, {
+    headers: { Cookie: orgCookie }
+  });
+  assert.strictEqual(resOrg.status, 200);
+  const dataOrg = await resOrg.json();
+  const evOrg = dataOrg.events.find(e => e.id === event.id);
+  assert.strictEqual(evOrg.isOrganizer, true);
+
+  const resMem = await fetch(`${baseUrl}/api/events`, {
+    headers: { Cookie: memCookie }
+  });
+  assert.strictEqual(resMem.status, 200);
+  const dataMem = await resMem.json();
+  const evMem = dataMem.events.find(e => e.id === event.id);
+  assert.strictEqual(evMem.isOrganizer, false);
+});

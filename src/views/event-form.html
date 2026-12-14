@@ -4,51 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Event Form - Club Events</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
   <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 800px;
-      margin: 0 auto;
-      padding: 2rem;
-      background: #f8f9fa;
-      color: #333;
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 2rem;
-      border-bottom: 1px solid #dee2e6;
-      padding-bottom: 1rem;
-    }
-    .user-info {
-      font-weight: 500;
-    }
-    button, .btn {
-      background: #007bff;
-      color: white;
-      border: none;
-      padding: 0.5rem 1rem;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 0.9rem;
-      text-decoration: none;
-      display: inline-block;
-    }
-    button:hover:not(:disabled), .btn:hover {
-      background: #0056b3;
-    }
-    button:disabled {
-      background: #6c757d;
-      cursor: not-allowed;
-    }
     .form-container {
-      background: white;
-      border: 1px solid #dee2e6;
-      border-radius: 6px;
+      background: var(--color-card-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
       padding: 2rem;
       margin-bottom: 1.5rem;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+      box-shadow: var(--shadow-sm);
     }
     .form-group {
       margin-bottom: 1.25rem;
@@ -58,18 +23,6 @@
       margin-bottom: 0.5rem;
       font-weight: 500;
     }
-    input[type="text"],
-    input[type="datetime-local"],
-    input[type="number"],
-    select,
-    textarea {
-      width: 100%;
-      padding: 0.5rem;
-      border: 1px solid #ced4da;
-      border-radius: 4px;
-      font-size: 1rem;
-      box-sizing: border-box;
-    }
     textarea {
       min-height: 100px;
       resize: vertical;
@@ -77,25 +30,20 @@
     .state-message {
       text-align: center;
       padding: 3rem;
-      color: #6c757d;
+      color: var(--color-muted);
       font-size: 1.1rem;
     }
     .error-message {
-      color: #dc3545;
-      background: #f8d7da;
-      border: 1px solid #f5c6cb;
+      color: var(--color-danger-text);
+      background: var(--color-danger-bg);
+      border: 1px solid var(--color-danger-border);
       padding: 1rem;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       margin-bottom: 1rem;
     }
     .back-link {
       display: inline-block;
       margin-top: 1rem;
-      color: #007bff;
-      text-decoration: none;
-    }
-    .back-link:hover {
-      text-decoration: underline;
     }
     .actions {
       display: flex;
@@ -329,7 +277,7 @@
 
       const notesHint = document.createElement('div');
       notesHint.style.fontSize = '0.85rem';
-      notesHint.style.color = '#6c757d';
+      notesHint.style.color = 'var(--color-muted)';
       notesHint.style.marginBottom = '0.5rem';
       notesHint.textContent = 'Short notes for the model, for example: beginners welcome, bring a laptop. Not saved.';
       notesGroup.appendChild(notesHint);
@@ -347,20 +295,20 @@
       const suggestNote = document.createElement('div');
       suggestNote.style.marginTop = '0.5rem';
       suggestNote.style.fontSize = '0.9rem';
-      suggestNote.style.color = '#6c757d';
+      suggestNote.style.color = 'var(--color-muted)';
       notesGroup.appendChild(suggestNote);
 
       form.appendChild(notesGroup);
 
       suggestBtn.addEventListener('click', async () => {
         suggestNote.textContent = '';
-        suggestNote.style.color = '#6c757d';
+        suggestNote.style.color = 'var(--color-muted)';
 
         let clubId = config.mode === 'new' && config.clubs.length === 1 ? config.clubs[0].id : (config.mode === 'edit' ? config.clubId : (clubSelect ? clubSelect.value : null));
 
         if (!clubId) {
           suggestNote.textContent = 'Please select a club';
-          suggestNote.style.color = '#dc3545';
+          suggestNote.style.color = 'var(--color-danger-text)';
           return;
         }
 
@@ -389,7 +337,7 @@
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
             suggestNote.textContent = errData.message || 'Could not suggest description';
-            suggestNote.style.color = '#dc3545';
+            suggestNote.style.color = 'var(--color-danger-text)';
             suggestBtn.disabled = false;
             suggestBtn.textContent = originalText;
             return;
@@ -401,11 +349,11 @@
             suggestNote.textContent = '';
           } else {
             suggestNote.textContent = data.message || 'No suggestion right now, please write the description yourself';
-            suggestNote.style.color = '#6c757d';
+            suggestNote.style.color = 'var(--color-muted)';
           }
         } catch (err) {
           suggestNote.textContent = 'No suggestion right now, please write the description yourself';
-          suggestNote.style.color = '#6c757d';
+          suggestNote.style.color = 'var(--color-muted)';
         } finally {
           suggestBtn.disabled = false;
           suggestBtn.textContent = originalText;

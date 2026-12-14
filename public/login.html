@@ -4,84 +4,58 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In - Club Events</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
   <style>
     body {
-      font-family: system-ui, -apple-system, sans-serif;
       max-width: 400px;
       margin: 40px auto;
       padding: 20px;
-      background: #f9f9f9;
-      color: #333;
     }
     h1 {
-      font-size: 1.5rem;
-      margin-bottom: 1rem;
+      font-size: var(--font-size-xl);
+      margin-bottom: var(--spacing-md);
     }
     form {
-      background: #fff;
+      background: var(--color-card-bg);
       padding: 20px;
-      border-radius: 8px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
     }
     .field {
-      margin-bottom: 1rem;
+      margin-bottom: var(--spacing-md);
     }
     label {
       display: block;
       margin-bottom: 0.5rem;
       font-weight: 500;
     }
-    input {
-      width: 100%;
-      padding: 8px;
-      box-sizing: border-box;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-    }
-    button {
-      width: 100%;
-      padding: 10px;
-      background: #0066cc;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      font-size: 1rem;
-      cursor: pointer;
-    }
-    button:disabled {
-      background: #99ccff;
-      cursor: not-allowed;
-    }
     .google-btn {
       display: block;
       text-align: center;
       padding: 10px;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      background: #fff;
-      color: #333;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-card-bg);
+      color: var(--color-text);
       text-decoration: none;
-      margin-top: 1rem;
+      margin-top: var(--spacing-md);
     }
     .google-btn:hover {
-      background: #f5f5f5;
+      background: var(--color-bg);
+    }
+    form button {
+      width: 100%;
     }
     #error {
-      margin-top: 1rem;
-      color: #cc0000;
-      font-size: 0.9rem;
+      margin-top: var(--spacing-md);
+      color: var(--color-danger);
+      font-size: var(--font-size-sm);
     }
     .links {
-      margin-top: 1rem;
+      margin-top: var(--spacing-md);
       text-align: center;
-      font-size: 0.9rem;
-    }
-    .links a {
-      color: #0066cc;
-      text-decoration: none;
-    }
-    .links a:hover {
-      text-decoration: underline;
+      font-size: var(--font-size-sm);
     }
   </style>
 </head>

@@ -32,6 +32,10 @@
       align-items: center;
       gap: var(--spacing-md);
     }
+    .organizer-note {
+      color: var(--color-muted);
+      font-style: italic;
+    }
   </style>
 </head>
 <body>
@@ -107,8 +111,6 @@
           const titleLink = document.createElement('a');
           titleLink.href = `/events/${event.id}`;
           titleLink.textContent = event.title;
-          titleLink.style.color = 'inherit';
-          titleLink.style.textDecoration = 'none';
           h3.appendChild(titleLink);
           card.appendChild(h3);
 
@@ -166,6 +168,7 @@
             actionArea.appendChild(cancelBtn);
           } else if (event.isOrganizer) {
             const orgSpan = document.createElement('span');
+            orgSpan.className = 'organizer-note';
             orgSpan.textContent = 'You organize this event';
             actionArea.appendChild(orgSpan);
           } else if (event.freePlaces > 0) {

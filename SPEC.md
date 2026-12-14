@@ -12,6 +12,7 @@ Club events.
 - A visitor creates an account with an e-mail and password or with Google; a member signs in, browses upcoming events and signs up for or cancels a place.
 - An organizer creates and edits events for their club, sets a limit on places and sees who has signed up.
 - An event never has more sign-ups than places, even when two members sign up for the last place at the same time.
+- An administrator creates clubs and decides which members are the organizers of each club.
 
 ## Non-goals
 - No waiting list: when an event is full, sign-up is closed and nobody is queued for a freed place.
@@ -24,7 +25,9 @@ Club events.
 - Passwords are stored only as a bcrypt hash, never as readable text.
 - Secrets (database URL, session secret, API keys, OAuth client secret) live only in Codespaces secrets, never in a committed file.
 - Only an organizer of a club can create, edit or see the sign-up list of that club's events.
-- A user is an organizer of a club when the table `club_organizers` holds a row for that club and that user; the `role` column in `users` grants no rights on its own.
+- A user is an organizer of a club when the table `club_organizers` holds a row for that club and that user.
+- The `role` column in `users` grants rights only for the value `admin`: an administrator creates clubs and adds or removes organizers. Rights over events still come only from `club_organizers`.
+- An administrator is the account whose e-mail is in `ADMIN_EMAIL`; the app gives it `role = 'admin'` at start.
 - An organizer of a club cannot sign up for that club's events; they can sign up for other clubs' events like any member.
 
 ## The model feature
@@ -55,7 +58,7 @@ Club events.
 ## UI
 <!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
 - Plain HTML, CSS and JavaScript, served by Express; the pages call the REST API with `fetch`.
-- Screens: sign in, with a link to create an account (`/login`); create an account with e-mail and password, or with Google (`/register`); upcoming events list (`/events`); event details, and the sign-up list for organizers (`/events/:id`); sign up and cancel stay on the list (`/events`); new and edit event form with the "Suggest description" button (`/events/new`, `/events/:id/edit`).
+- Screens: sign in, with a link to create an account (`/login`); create an account with e-mail and password, or with Google (`/register`); upcoming events list (`/events`); event details, and the sign-up list for organizers (`/events/:id`); sign up and cancel stay on the list (`/events`); new and edit event form with the "Suggest description" button (`/events/new`, `/events/:id/edit`); administration (`/admin`): clubs with their organizers, a form for a new club, a form to add an organizer by e-mail, a remove button; only administrators see the page and the "Admin" link.
 - The UI is in English and works on a phone-width screen.
 - Every screen covers its loading, empty, error and loaded states.
 
@@ -124,6 +127,14 @@ Where the code does not match the layers
 - [AC-35] A visitor who is not signed in and sends `POST /api/events`, `PUT /api/events/:id` or `GET /api/events/:id/sign-ups` gets `401`, and nothing changes in `events`.
 - [AC-36] An organizer who signs up for an event of a club they organize gets `403` with "You organize this event", and no new row appears in `sign_ups`; an organizer of another club signs up for the same event as usual.
 
+### Slice 6: administrator
+- [AC-37] An administrator who creates a club with a new name sees it on `/admin`, and one new row appears in `clubs`.
+- [AC-38] An administrator who creates a club with an empty name gets `422`, and with a name that already exists gets `409`; no new row appears in `clubs`.
+- [AC-39] An administrator who makes a member with a given e-mail an organizer of a club sees that member listed for the club; one new row appears in `club_organizers`, and that member can then create events for the club.
+- [AC-40] An administrator who adds an organizer with an e-mail that has no account gets `404`, and who adds the same person twice gets `409`; `club_organizers` does not change.
+- [AC-41] An administrator who removes an organizer from a club no longer sees them listed; the row is gone from `club_organizers`, and that user gets `403` when creating an event for the club.
+- [AC-42] A member or an organizer who sends `GET /api/admin/clubs`, `POST /api/admin/clubs`, `POST /api/admin/clubs/:id/organizers` or `DELETE /api/admin/clubs/:id/organizers/:userId` gets `403`, and a visitor who is not signed in gets `401`; nothing changes.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -164,6 +175,12 @@ Where the code does not match the layers
 | AC-34 | test/organizerService.test.js "AC-34: editing an event whose date has passed gives EventInPast…"; test/api.test.js "AC-34: event 2 days in the past; org1 PUT with valid data -> 409 EventInPast…" |
 | AC-35 | test/api.test.js "AC-35: no cookie: POST, PUT and GET sign-ups -> all 401…" |
 | AC-36 | test/organizerService.test.js "AC-36: org1 calling signUpForEvent for an event of club1 throws OrganizerCannotSignUp…" and "AC-36: org2 (organizer of club2) … succeeds…"; test/api.test.js "AC-36: org1 POST /api/events/:id/sign-ups on a club1 event -> 403…" |
+| AC-37 | to do |
+| AC-38 | to do |
+| AC-39 | to do |
+| AC-40 | to do |
+| AC-41 | to do |
+| AC-42 | to do |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

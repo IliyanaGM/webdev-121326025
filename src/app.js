@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import pool, { pingDatabase } from './data/db.js';
 import { createAuthRoutes } from './routes/authRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import { createGoogleClient } from './services/googleClient.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -75,6 +76,7 @@ export function createApp({ googleClient, pingDatabase: customPingDatabase, secu
   });
 
   app.use(eventRoutes);
+  app.use(adminRoutes);
 
   app.use((req, res, next) => {
     res.status(404).json({ error: 'NotFound', message: 'This page does not exist.' });

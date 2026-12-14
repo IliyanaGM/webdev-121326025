@@ -67,3 +67,17 @@ test('seeded future events are 30, 45, and 60 days ahead', async () => {
   assert.ok(diffDays[1] >= 44 && diffDays[1] <= 45);
   assert.ok(diffDays[2] >= 59 && diffDays[2] <= 60);
 });
+
+test('seed makes the ADMIN_EMAIL user an administrator', async () => {
+  await resetDatabase();
+  const boss = await createUser('boss@example.com', 'member', 'Password123!');
+  const other = await createUser('other@example.com', 'member', 'Password123!');
+
+  await runSeeds({ demoUsers: false, adminEmail: '  BOSS@Example.com ' });
+
+  const bossRes = await pool.query('SELECT role FROM users WHERE id = $1', [boss.id]);
+  assert.strictEqual(bossRes.rows[0].role, 'admin');
+
+  const otherRes = await pool.query('SELECT role FROM users WHERE id = $1', [other.id]);
+  assert.strictEqual(otherRes.rows[0].role, 'member');
+});

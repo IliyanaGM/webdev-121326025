@@ -1,4 +1,4 @@
-import test, { after, beforeEach } from 'node:test';
+import test, { after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
 import { resetDatabase, createUser, createClub, makeOrganizer, closePool } from './helpers.js';
@@ -147,6 +147,10 @@ test("AC-41: removeOrganizer -> row gone, not listed, and createEvent by that us
   await rejectsWith(async () => {
     await removeOrganizer(admin.id, club.id, 'abc');
   }, 'OrganizerNotFound');
+
+  await rejectsWith(async () => {
+    await removeOrganizer(admin.id, 999999, member.id);
+  }, 'ClubNotFound');
 });
 
 test("AC-42: a member and an organizer calling each of the four functions -> NotAdmin; nothing changes", async () => {
@@ -199,4 +203,54 @@ test("AC-40: addOrganizer without an e-mail is refused", async () => {
   await rejectsWith(async () => {
     await addOrganizer(admin.id, club.id, undefined);
   }, 'UserNotFound');
+});
+
+test("createClub rethrows database errors other than 23505", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const originalQuery = pool.query;
+  mock.method(pool, 'query', async (sql, params) => {
+    if (typeof sql === 'string' && sql.includes('INSERT INTO clubs')) {
+      const err = new Error('Database error');
+      err.code = 'XX000';
+      throw err;
+    }
+    return originalQuery.call(pool, sql, params);
+  });
+  try {
+    await assert.rejects(
+      async () => {
+        await serviceCreateClub(admin.id, { name: 'Test Club' });
+      },
+      (err) => err.code === 'XX000'
+    );
+  } finally {
+    mock.restoreAll();
+  }
+});
+
+test("addOrganizer rethrows database errors other than 23505", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const member = await createUser('member@example.com', 'member');
+  const club = await serviceCreateClub(admin.id, { name: 'Coding Club' });
+  const originalQuery = pool.query;
+  mock.method(pool, 'query', async (sql, params) => {
+    if (typeof sql === 'string' && sql.includes('INSERT INTO club_organizers')) {
+      const err = new Error('Database error');
+      err.code = 'XX000';
+      throw err;
+    }
+    return originalQuery.call(pool, sql, params);
+  });
+  try {
+    await assert.rejects(
+      async () => {
+        await addOrganizer(admin.id, club.id, member.email);
+      },
+      (err) => err.code === 'XX000'
+    );
+  } finally {
+    mock.restoreAll();
+  }
 });

@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light dark;
   --color-primary: #4338ca;
   --color-primary-hover: #3730a3;
   --color-on-primary: #ffffff;
@@ -52,4 +53,67 @@
 
   /* Transition */
   --transition: 150ms ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0f172a;
+    --color-card-bg: #1e293b;
+    --color-text: #e2e8f0;
+    --color-muted: #94a3b8;
+    --color-border: #334155;
+    --color-input-border: #8a94a6;
+    --color-primary: #a5b4fc;
+    --color-primary-hover: #c7d2fe;
+    --color-on-primary: #1e1b4b;
+    --color-secondary-disabled: #475569;
+    --color-header-bg: #1e1b4b;
+    --color-on-header: #ffffff;
+    --color-danger: #f87171;
+    --color-danger-bg: #450a0a;
+    --color-danger-border: #7f1d1d;
+    --color-danger-text: #fecaca;
+    --color-chip-bg: #312e81;
+    --color-chip-text: #c7d2fe;
+    --color-warn-bg: #451a03;
+    --color-warn-text: #fcd34d;
+    --color-success-bg: #14532d;
+    --color-success-text: #bbf7d0;
+    --shadow-sm: 0 2px 4px rgba(0,0,0,0.3);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+    --shadow-lg: 0 10px 24px rgba(0,0,0,0.5);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0f172a;
+  --color-card-bg: #1e293b;
+  --color-text: #e2e8f0;
+  --color-muted: #94a3b8;
+  --color-border: #334155;
+  --color-input-border: #8a94a6;
+  --color-primary: #a5b4fc;
+  --color-primary-hover: #c7d2fe;
+  --color-on-primary: #1e1b4b;
+  --color-secondary-disabled: #475569;
+  --color-header-bg: #1e1b4b;
+  --color-on-header: #ffffff;
+  --color-danger: #f87171;
+  --color-danger-bg: #450a0a;
+  --color-danger-border: #7f1d1d;
+  --color-danger-text: #fecaca;
+  --color-chip-bg: #312e81;
+  --color-chip-text: #c7d2fe;
+  --color-warn-bg: #451a03;
+  --color-warn-text: #fcd34d;
+  --color-success-bg: #14532d;
+  --color-success-text: #bbf7d0;
+  --shadow-sm: 0 2px 4px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+  --shadow-lg: 0 10px 24px rgba(0,0,0,0.5);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }

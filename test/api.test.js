@@ -1204,3 +1204,200 @@ test('GET /api/events returns isOrganizer true for organizer and false for membe
   const evMem = dataMem.events.find(e => e.id === event.id);
   assert.strictEqual(evMem.isOrganizer, false);
 });
+
+async function adminSetup() {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin', 'Password123!');
+  const cookie = await signIn(baseUrl, 'admin@example.com', 'Password123!');
+  return { admin, cookie };
+}
+
+test('AC-37: admin creates a club and sees it in the list', async () => {
+  const { cookie } = await adminSetup();
+
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Chess Club' })
+  });
+  assert.strictEqual(resCreate.status, 201);
+  const createdClub = await resCreate.json();
+  assert.ok(createdClub.id);
+  assert.strictEqual(createdClub.name, 'Chess Club');
+
+  const resList = await fetch(`${baseUrl}/api/admin/clubs`, {
+    headers: { 'Cookie': cookie }
+  });
+  assert.strictEqual(resList.status, 200);
+  const listData = await resList.json();
+  assert.strictEqual(listData.clubs.length, 1);
+  assert.strictEqual(listData.clubs[0].id, createdClub.id);
+  assert.strictEqual(listData.clubs[0].name, 'Chess Club');
+  assert.deepStrictEqual(listData.clubs[0].organizers, []);
+});
+
+test('AC-38: empty or duplicate club name is refused', async () => {
+  const { cookie } = await adminSetup();
+
+  await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Chess Club' })
+  });
+
+  const resEmpty = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: '' })
+  });
+  assert.strictEqual(resEmpty.status, 422);
+  const dataEmpty = await resEmpty.json();
+  assert.strictEqual(dataEmpty.error, 'InvalidClubInput');
+
+  const resDup = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Chess Club' })
+  });
+  assert.strictEqual(resDup.status, 409);
+  const dataDup = await resDup.json();
+  assert.strictEqual(dataDup.error, 'ClubNameTaken');
+});
+
+test('AC-39: admin adds an organizer by e-mail', async () => {
+  const { cookie } = await adminSetup();
+  const targetUser = await createUser('target@example.com', 'member', 'Password123!');
+
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Chess Club' })
+  });
+  const createdClub = await resCreate.json();
+
+  const resOrgAdd = await fetch(`${baseUrl}/api/admin/clubs/${createdClub.id}/organizers`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'target@example.com' })
+  });
+  assert.strictEqual(resOrgAdd.status, 201);
+
+  const resListOrg = await fetch(`${baseUrl}/api/admin/clubs`, {
+    headers: { 'Cookie': cookie }
+  });
+  const listOrgData = await resListOrg.json();
+  assert.strictEqual(listOrgData.clubs[0].organizers.length, 1);
+  assert.strictEqual(listOrgData.clubs[0].organizers[0].id, targetUser.id);
+  assert.strictEqual(listOrgData.clubs[0].organizers[0].email, 'target@example.com');
+});
+
+test('AC-40: unknown e-mail, second add and unknown club are refused', async () => {
+  const { cookie } = await adminSetup();
+  const targetUser = await createUser('target@example.com', 'member', 'Password123!');
+
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Chess Club' })
+  });
+  const createdClub = await resCreate.json();
+
+  await fetch(`${baseUrl}/api/admin/clubs/${createdClub.id}/organizers`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'target@example.com' })
+  });
+
+  const resUnknown = await fetch(`${baseUrl}/api/admin/clubs/${createdClub.id}/organizers`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'unknown@example.com' })
+  });
+  assert.strictEqual(resUnknown.status, 404);
+  const dataUnknown = await resUnknown.json();
+  assert.strictEqual(dataUnknown.error, 'UserNotFound');
+
+  const resTwice = await fetch(`${baseUrl}/api/admin/clubs/${createdClub.id}/organizers`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'target@example.com' })
+  });
+  assert.strictEqual(resTwice.status, 409);
+  const dataTwice = await resTwice.json();
+  assert.strictEqual(dataTwice.error, 'AlreadyOrganizer');
+
+  const resBadClub = await fetch(`${baseUrl}/api/admin/clubs/999999/organizers`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'target@example.com' })
+  });
+  assert.strictEqual(resBadClub.status, 404);
+  const dataBadClub = await resBadClub.json();
+  assert.strictEqual(dataBadClub.error, 'ClubNotFound');
+});
+
+test('AC-41: admin removes an organizer', async () => {
+  const { cookie } = await adminSetup();
+  const targetUser = await createUser('target@example.com', 'member', 'Password123!');
+
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Chess Club' })
+  });
+  const createdClub = await resCreate.json();
+
+  await fetch(`${baseUrl}/api/admin/clubs/${createdClub.id}/organizers`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'target@example.com' })
+  });
+
+  const resDel = await fetch(`${baseUrl}/api/admin/clubs/${createdClub.id}/organizers/${targetUser.id}`, {
+    method: 'DELETE',
+    headers: { 'Cookie': cookie }
+  });
+  assert.strictEqual(resDel.status, 204);
+
+  const resDelAgain = await fetch(`${baseUrl}/api/admin/clubs/${createdClub.id}/organizers/${targetUser.id}`, {
+    method: 'DELETE',
+    headers: { 'Cookie': cookie }
+  });
+  assert.strictEqual(resDelAgain.status, 404);
+  const dataDelAgain = await resDelAgain.json();
+  assert.strictEqual(dataDelAgain.error, 'OrganizerNotFound');
+});
+
+test('AC-42: member gets 403 and visitor 401 on all admin routes', async () => {
+  await resetDatabase();
+  const member = await createUser('member@example.com', 'member', 'Password123!');
+  const memberCookie = await signIn(baseUrl, 'member@example.com', 'Password123!');
+
+  const routes = [
+    { method: 'GET', url: '/api/admin/clubs' },
+    { method: 'POST', url: '/api/admin/clubs', body: { name: 'Test' } },
+    { method: 'POST', url: '/api/admin/clubs/1/organizers', body: { email: 'target@example.com' } },
+    { method: 'DELETE', url: '/api/admin/clubs/1/organizers/1' }
+  ];
+
+  for (const r of routes) {
+    const resNoCookie = await fetch(`${baseUrl}${r.url}`, {
+      method: r.method,
+      headers: r.body ? { 'Content-Type': 'application/json' } : {},
+      body: r.body ? JSON.stringify(r.body) : undefined
+    });
+    assert.strictEqual(resNoCookie.status, 401);
+
+    const resMember = await fetch(`${baseUrl}${r.url}`, {
+      method: r.method,
+      headers: {
+        'Cookie': memberCookie,
+        ...(r.body ? { 'Content-Type': 'application/json' } : {})
+      },
+      body: r.body ? JSON.stringify(r.body) : undefined
+    });
+    assert.strictEqual(resMember.status, 403);
+    const dataMember = await resMember.json();
+    assert.strictEqual(dataMember.error, 'NotAdmin');
+  }
+});

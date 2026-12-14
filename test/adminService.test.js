@@ -1,0 +1,185 @@
+import test, { after, beforeEach } from 'node:test';
+import assert from 'node:assert';
+import pool from '../src/data/db.js';
+import { resetDatabase, createUser, createClub, makeOrganizer, closePool } from './helpers.js';
+import { listClubs, createClub as serviceCreateClub, addOrganizer, removeOrganizer } from '../src/services/adminService.js';
+import { createEvent as serviceCreateEvent } from '../src/services/eventService.js';
+
+after(async () => { await closePool(); });
+
+async function countClubs() {
+  const res = await pool.query('SELECT COUNT(*)::int AS n FROM clubs');
+  return res.rows[0].n;
+}
+
+async function countClubOrganizers() {
+  const res = await pool.query('SELECT COUNT(*)::int AS n FROM club_organizers');
+  return res.rows[0].n;
+}
+
+async function rejectsWith(fn, name) {
+  await assert.rejects(fn, (err) => {
+    assert.strictEqual(err.name, name);
+    return true;
+  });
+}
+
+const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString();
+
+test("AC-37: createClub by admin returns the club and listClubs has it", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'New Club' });
+  assert.ok(club.id);
+  assert.strictEqual(club.name, 'New Club');
+
+  const clubs = await listClubs(admin.id);
+  assert.strictEqual(clubs.length, 1);
+  assert.strictEqual(clubs[0].id, club.id);
+  assert.strictEqual(clubs[0].name, 'New Club');
+  assert.deepStrictEqual(clubs[0].organizers, []);
+});
+
+test("AC-38: empty name -> InvalidClubInput, existing name -> ClubNameTaken; clubs row count unchanged in both", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  await serviceCreateClub(admin.id, { name: 'Existing Club' });
+  const countBefore = await countClubs();
+
+  await rejectsWith(async () => {
+    await serviceCreateClub(admin.id, { name: '' });
+  }, 'InvalidClubInput');
+
+  await rejectsWith(async () => {
+    await serviceCreateClub(admin.id, { name: '   ' });
+  }, 'InvalidClubInput');
+
+  await rejectsWith(async () => {
+    await serviceCreateClub(admin.id, { name: 'Existing Club' });
+  }, 'ClubNameTaken');
+
+  const countAfter = await countClubs();
+  assert.strictEqual(countAfter, countBefore);
+});
+
+test("AC-39: addOrganizer by e-mail (upper case + spaces in the input still works) -> row in club_organizers, listClubs shows the user, and createEvent for that club by that user now succeeds", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const member = await createUser('member@example.com', 'member');
+  const club = await serviceCreateClub(admin.id, { name: 'Coding Club' });
+
+  await addOrganizer(admin.id, club.id, '  MEMBER@EXAMPLE.COM  ');
+
+  const clubs = await listClubs(admin.id);
+  assert.strictEqual(clubs[0].organizers.length, 1);
+  assert.strictEqual(clubs[0].organizers[0].id, member.id);
+  assert.strictEqual(clubs[0].organizers[0].email, 'member@example.com');
+
+  const eventData = {
+    clubId: club.id,
+    title: 'Workshop',
+    description: 'Testing',
+    eventDate: inDays(5),
+    place: 'Room 1',
+    capacity: 10
+  };
+  const event = await serviceCreateEvent(member.id, eventData);
+  assert.ok(event.id);
+});
+
+test("AC-40: unknown e-mail -> UserNotFound, same person twice -> AlreadyOrganizer, club id 999999 and 'abc' -> ClubNotFound; club_organizers count unchanged", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const member = await createUser('member@example.com', 'member');
+  const club = await serviceCreateClub(admin.id, { name: 'Coding Club' });
+  await addOrganizer(admin.id, club.id, 'member@example.com');
+
+  const countBefore = await countClubOrganizers();
+
+  await rejectsWith(async () => {
+    await addOrganizer(admin.id, club.id, 'unknown@example.com');
+  }, 'UserNotFound');
+
+  await rejectsWith(async () => {
+    await addOrganizer(admin.id, club.id, 'member@example.com');
+  }, 'AlreadyOrganizer');
+
+  await rejectsWith(async () => {
+    await addOrganizer(admin.id, 999999, 'member@example.com');
+  }, 'ClubNotFound');
+
+  await rejectsWith(async () => {
+    await addOrganizer(admin.id, 'abc', 'member@example.com');
+  }, 'ClubNotFound');
+
+  const countAfter = await countClubOrganizers();
+  assert.strictEqual(countAfter, countBefore);
+});
+
+test("AC-41: removeOrganizer -> row gone, not listed, and createEvent by that user now throws NotClubOrganizer; removing someone who is not an organizer -> OrganizerNotFound", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const member = await createUser('member@example.com', 'member');
+  const club = await serviceCreateClub(admin.id, { name: 'Coding Club' });
+  await addOrganizer(admin.id, club.id, 'member@example.com');
+
+  await removeOrganizer(admin.id, club.id, member.id);
+
+  const clubs = await listClubs(admin.id);
+  assert.strictEqual(clubs[0].organizers.length, 0);
+
+  const eventData = {
+    clubId: club.id,
+    title: 'Workshop',
+    description: 'Testing',
+    eventDate: inDays(5),
+    place: 'Room 1',
+    capacity: 10
+  };
+  await rejectsWith(async () => {
+    await serviceCreateEvent(member.id, eventData);
+  }, 'NotClubOrganizer');
+
+  await rejectsWith(async () => {
+    await removeOrganizer(admin.id, club.id, member.id);
+  }, 'OrganizerNotFound');
+
+  await rejectsWith(async () => {
+    await removeOrganizer(admin.id, club.id, 'abc');
+  }, 'OrganizerNotFound');
+});
+
+test("AC-42: a member and an organizer calling each of the four functions -> NotAdmin; nothing changes", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const member = await createUser('member@example.com', 'member');
+  const organizer = await createUser('organizer@example.com', 'member');
+  const club = await serviceCreateClub(admin.id, { name: 'Coding Club' });
+  await makeOrganizer(organizer.id, club.id);
+
+  const clubsBefore = await countClubs();
+  const orgsBefore = await countClubOrganizers();
+
+  for (const user of [member, organizer]) {
+    await rejectsWith(async () => {
+      await listClubs(user.id);
+    }, 'NotAdmin');
+
+    await rejectsWith(async () => {
+      await serviceCreateClub(user.id, { name: 'Unauthorized Club' });
+    }, 'NotAdmin');
+
+    await rejectsWith(async () => {
+      await addOrganizer(user.id, club.id, 'member@example.com');
+    }, 'NotAdmin');
+
+    await rejectsWith(async () => {
+      await removeOrganizer(user.id, club.id, member.id);
+    }, 'NotAdmin');
+  }
+
+  const clubsAfter = await countClubs();
+  const orgsAfter = await countClubOrganizers();
+  assert.strictEqual(clubsAfter, clubsBefore);
+  assert.strictEqual(orgsAfter, orgsBefore);
+});

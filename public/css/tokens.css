@@ -9,6 +9,7 @@
   --color-bg: #f4f5f9;
   --color-card-bg: #ffffff;
   --color-border: #dee2e6;
+  --color-input-border: #8a90a2;
   --color-header-bg: #1e2a4a;
   --color-on-header: #ffffff;
   
@@ -16,6 +17,13 @@
   --color-danger-bg: #f8d7da;
   --color-danger-border: #f5c6cb;
   --color-danger-text: #842029;
+
+  --color-chip-bg: #eef2ff;
+  --color-chip-text: #3730a3;
+  --color-warn-bg: #fef3c7;
+  --color-warn-text: #92400e;
+  --color-success-bg: #dcfce7;
+  --color-success-text: #166534;
 
   --color-focus: #ffbf47;
 
@@ -34,7 +42,14 @@
   /* Radius */
   --radius-sm: 4px;
   --radius-md: 6px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
 
   /* Shadows */
   --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.02);
+  --shadow-md: 0 4px 12px rgba(30, 42, 74, 0.08);
+  --shadow-lg: 0 10px 24px rgba(30, 42, 74, 0.14);
+
+  /* Transition */
+  --transition: 150ms ease;
 }

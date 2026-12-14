@@ -32,13 +32,9 @@
       align-items: center;
       gap: var(--spacing-md);
     }
-    .organizer-note {
-      color: var(--color-muted);
-      font-style: italic;
-    }
   </style>
 </head>
-<body>
+<body class="app">
   <header>
     <div style="display: flex; align-items: center; gap: 1rem;">
       <h1>Upcoming Events</h1>
@@ -99,7 +95,7 @@
           return;
         }
 
-        container.className = '';
+        container.className = 'card-grid';
         container.textContent = '';
 
         events.forEach(event => {
@@ -116,15 +112,18 @@
 
           const meta = document.createElement('div');
           meta.className = 'meta';
-          meta.textContent = `Date: ${formatEventDate(event.date)} | Place: ${event.place}`;
+          meta.textContent = `📅 ${formatEventDate(event.date)} · 📍 ${event.place}`;
           card.appendChild(meta);
 
-          const freeDiv = document.createElement('div');
-          const freeStrong = document.createElement('strong');
-          freeStrong.textContent = event.freePlaces;
-          freeDiv.appendChild(document.createTextNode('Free places: '));
-          freeDiv.appendChild(freeStrong);
-          card.appendChild(freeDiv);
+          const freeSpan = document.createElement('span');
+          if (event.freePlaces === 0) {
+            freeSpan.className = 'chip chip-warn';
+            freeSpan.textContent = 'Full';
+          } else {
+            freeSpan.className = event.freePlaces <= 5 ? 'chip chip-warn' : 'chip';
+            freeSpan.textContent = `${event.freePlaces} places free`;
+          }
+          card.appendChild(freeSpan);
 
           const actionArea = document.createElement('div');
           actionArea.className = 'action-area';
@@ -134,6 +133,7 @@
 
           if (event.mySignUpId) {
             const statusSpan = document.createElement('span');
+            statusSpan.className = 'chip-success';
             statusSpan.textContent = 'You are signed up';
             actionArea.appendChild(statusSpan);
 
@@ -168,7 +168,7 @@
             actionArea.appendChild(cancelBtn);
           } else if (event.isOrganizer) {
             const orgSpan = document.createElement('span');
-            orgSpan.className = 'organizer-note';
+            orgSpan.className = 'chip';
             orgSpan.textContent = 'You organize this event';
             actionArea.appendChild(orgSpan);
           } else if (event.freePlaces > 0) {

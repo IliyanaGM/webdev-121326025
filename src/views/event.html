@@ -64,7 +64,7 @@
     }
   </style>
 </head>
-<body>
+<body class="app narrow">
   <header>
     <h1>Club Events</h1>
     <div>
@@ -144,7 +144,7 @@
 
         const meta = document.createElement('div');
         meta.className = 'meta';
-        meta.textContent = `Date: ${formatEventDate(event.event_date)} | Place: ${event.place}`;
+        meta.textContent = `📅 ${formatEventDate(event.event_date)} · 📍 ${event.place}`;
         card.appendChild(meta);
 
         if (event.description) {
@@ -154,11 +154,10 @@
           card.appendChild(desc);
         }
 
-        const placesDiv = document.createElement('div');
-        const placesStrong = document.createElement('strong');
-        placesStrong.textContent = `${event.freePlaces} of ${event.capacity} places free`;
-        placesDiv.appendChild(placesStrong);
-        card.appendChild(placesDiv);
+        const placesSpan = document.createElement('span');
+        placesSpan.className = event.freePlaces <= 5 ? 'chip chip-warn' : 'chip';
+        placesSpan.textContent = `${event.freePlaces} of ${event.capacity} places free`;
+        card.appendChild(placesSpan);
 
         if (canManage) {
           const actionArea = document.createElement('div');

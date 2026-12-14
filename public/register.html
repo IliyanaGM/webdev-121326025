@@ -18,28 +18,28 @@
     }
     form {
       background: var(--color-card-bg);
-      padding: 20px;
-      border-radius: var(--radius-sm);
-      box-shadow: var(--shadow-sm);
+      padding: var(--spacing-xl);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
     }
     .field {
       margin-bottom: var(--spacing-md);
     }
     label {
       display: block;
-      margin-bottom: 0.5rem;
+      margin-bottom: var(--spacing-sm);
       font-weight: 500;
     }
     .google-btn {
       display: block;
       text-align: center;
-      padding: 10px;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
+      padding: var(--spacing-sm);
+      border: 1px solid var(--color-input-border);
+      border-radius: 8px;
       background: var(--color-card-bg);
       color: var(--color-text);
       text-decoration: none;
-      margin-top: var(--spacing-md);
+      transition: background var(--transition);
     }
     .google-btn:hover {
       background: var(--color-bg);
@@ -60,10 +60,12 @@
   </style>
 </head>
 <body>
-  <h1>Create Account</h1>
+  <header><p class="brand">Club Events</p></header>
   <form id="register-form">
+    <h1>Create Account</h1>
+    <p class="subtitle">Create an account to sign up for club events.</p>
     <div class="field">
-      <label for="name">Name (optional)</label>
+      <label for="name">Name <span class="optional">Optional</span></label>
       <input type="text" id="name" name="name" autocomplete="name">
     </div>
     <div class="field">
@@ -71,11 +73,13 @@
       <input type="email" id="email" name="email" required autocomplete="email">
     </div>
     <div class="field">
-      <label for="password">Password (at least 8 characters)</label>
-      <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password" aria-describedby="password-hint">
+      <p class="hint" id="password-hint">At least 8 characters.</p>
     </div>
     <button type="submit" id="submit-btn">Create account</button>
     <div id="error" aria-live="polite"></div>
+    <p class="divider">or</p>
     <a href="/api/auth/google" class="google-btn">Sign in with Google</a>
     <div class="links">
       <a href="/login">Already have an account? Sign in</a>

@@ -205,7 +205,8 @@ export async function getUpcomingEvents(userId = null) {
         date: row.event_date,
         place: row.place,
         freePlaces,
-        mySignUpId: row.my_sign_up_id || null
+        mySignUpId: row.my_sign_up_id || null,
+        isOrganizer: row.is_organizer
       };
     });
 

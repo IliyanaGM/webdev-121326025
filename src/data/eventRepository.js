@@ -22,7 +22,11 @@ export async function findUpcomingEventsWithUserSignUps(userId, client = pool) {
       e.capacity,
       e.club_id,
       COUNT(s.id) AS sign_ups_count,
-      (SELECT su.id FROM sign_ups su WHERE su.event_id = e.id AND su.user_id = $1) AS my_sign_up_id
+      (SELECT su.id FROM sign_ups su WHERE su.event_id = e.id AND su.user_id = $1) AS my_sign_up_id,
+      EXISTS (
+        SELECT 1 FROM club_organizers co
+        WHERE co.club_id = e.club_id AND co.user_id = $1
+      ) AS is_organizer
     FROM events e
     LEFT JOIN sign_ups s ON e.id = s.event_id
     WHERE e.event_date > NOW()

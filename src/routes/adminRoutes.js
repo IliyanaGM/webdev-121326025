@@ -1,4 +1,6 @@
 import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { requireAuth } from '../middleware/requireAuth.js';
 import {
   listClubs,
@@ -15,6 +17,9 @@ import {
   OrganizerNotFound,
   UserNotFound
 } from '../services/errors.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const router = express.Router();
 
@@ -33,6 +38,10 @@ function handleError(res, err, next) {
   }
   return next(err);
 }
+
+router.get('/admin', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, '../views/admin.html'));
+});
 
 router.get('/api/admin/clubs', requireAuth, async (req, res, next) => {
   try {

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administration - Club Events</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <script type="module" src="/js/theme.js"></script>
+  <style>
+    .state-message {
+      text-align: center;
+      padding: 3rem;
+      color: var(--color-muted);
+      font-size: 1.1rem;
+    }
+    .error-message {
+      color: var(--color-danger-text);
+      background: var(--color-danger-bg);
+      border: 1px solid var(--color-danger-border);
+      padding: 1rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: var(--spacing-md);
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: var(--spacing-md);
+      margin-top: var(--spacing-md);
+    }
+    .event-card {
+      background: var(--color-card-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--spacing-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-sm);
+    }
+    .form-group {
+      margin-bottom: var(--spacing-md);
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 0.5rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-input-bg);
+      color: var(--color-text);
+    }
+    .organizer-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.25rem 0;
+    }
+    [role="alert"] {
+      color: var(--color-danger-text);
+      font-size: var(--font-size-sm);
+      margin-top: 0.25rem;
+    }
+  </style>
+</head>
+<body class="app">
+  <header>
+    <div style="display: flex; align-items: center; gap: 1rem;">
+      <h1>Administration</h1>
+      <a href="/events" class="btn">Events</a>
+    </div>
+    <div>
+      <span class="user-info" id="userName">Loading user...</span>
+      <button id="signOutBtn" style="margin-left: 1rem;">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="errorContainer"></div>
+
+    <section style="margin-bottom: var(--spacing-lg);">
+      <h2>New club</h2>
+      <form id="createClubForm">
+        <div class="form-group">
+          <label for="clubName">Club name</label>
+          <input type="text" id="clubName" required>
+          <div role="alert" id="createClubError"></div>
+        </div>
+        <button type="submit" class="btn">Create club</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Clubs</h2>
+      <div id="clubsContainer" class="state-message">Loading clubs…</div>
+    </section>
+  </main>
+
+  <script type="module">
+    async function loadUser() {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById('userName').textContent = data.user.name || data.user.email;
+        } else if (res.status === 401) {
+          window.location.href = '/login';
+        }
+      } catch (err) {
+        console.error('Failed to load user:', err);
+      }
+    }
+
+    async function loadClubs() {
+      const container = document.getElementById('clubsContainer');
+      const errorContainer = document.getElementById('errorContainer');
+      errorContainer.textContent = '';
+
+      try {
+        container.textContent = 'Loading clubs…';
+        container.className = 'state-message';
+
+        const res = await fetch('/api/admin/clubs');
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        if (res.status === 403) {
+          container.className = 'state-message';
+          container.textContent = 'Only an administrator can see this page.';
+          return;
+        }
+        if (!res.ok) {
+          throw new Error('Failed to fetch clubs');
+        }
+
+        const data = await res.json();
+        const clubs = data.clubs;
+
+        if (!clubs || clubs.length === 0) {
+          container.className = 'state-message';
+          container.textContent = 'No clubs yet.';
+          return;
+        }
+
+        container.className = 'card-grid';
+        container.textContent = '';
+
+        clubs.forEach(club => {
+          const card = document.createElement('div');
+          card.className = 'event-card';
+
+          const h2 = document.createElement('h2');
+          h2.textContent = club.name;
+          card.appendChild(h2);
+
+          const orgHeader = document.createElement('h3');
+          orgHeader.textContent = 'Organizers';
+          card.appendChild(orgHeader);
+
+          const orgList = document.createElement('div');
+          if (!club.organizers || club.organizers.length === 0) {
+            const noOrg = document.createElement('p');
+            noOrg.textContent = 'No organizers yet.';
+            orgList.appendChild(noOrg);
+          } else {
+            club.organizers.forEach(org => {
+              const item = document.createElement('div');
+              item.className = 'organizer-item';
+              const span = document.createElement('span');
+              span.textContent = `${org.name} — ${org.email}`;
+              item.appendChild(span);
+
+              const removeBtn = document.createElement('button');
+              removeBtn.textContent = 'Remove';
+              removeBtn.className = 'btn';
+              removeBtn.addEventListener('click', async () => {
+                try {
+                  const delRes = await fetch(`/api/admin/clubs/${club.id}/organizers/${org.id}`, {
+                    method: 'DELETE'
+                  });
+                  if (delRes.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                  }
+                  if (!delRes.ok) {
+                    const errData = await delRes.json().catch(() => ({}));
+                    alertError.textContent = errData.message || 'Failed to remove organizer.';
+                    return;
+                  }
+                  loadClubs();
+                } catch (err) {
+                  alertError.textContent = 'Failed to remove organizer.';
+                }
+              });
+              item.appendChild(removeBtn);
+              orgList.appendChild(item);
+            });
+          }
+          card.appendChild(orgList);
+
+          // Add organizer form
+          const addOrgForm = document.createElement('form');
+          addOrgForm.style.marginTop = 'var(--spacing-md)';
+          const alertError = document.createElement('div');
+          alertError.setAttribute('role', 'alert');
+
+          const group = document.createElement('div');
+          group.className = 'form-group';
+          const label = document.createElement('label');
+          label.textContent = 'E-mail';
+          const input = document.createElement('input');
+          input.type = 'email';
+          input.required = true;
+          group.appendChild(label);
+          group.appendChild(input);
+          group.appendChild(alertError);
+
+          const addBtn = document.createElement('button');
+          addBtn.type = 'submit';
+          addBtn.textContent = 'Add';
+          addBtn.className = 'btn';
+
+          addOrgForm.appendChild(group);
+          addOrgForm.appendChild(addBtn);
+
+          addOrgForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            alertError.textContent = '';
+            try {
+              const addRes = await fetch(`/api/admin/clubs/${club.id}/organizers`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: input.value })
+              });
+              if (addRes.status === 401) {
+                window.location.href = '/login';
+                return;
+              }
+              const resData = await addRes.json().catch(() => ({}));
+              if (!addRes.ok) {
+                alertError.textContent = resData.message || 'Failed to add organizer.';
+                return;
+              }
+              loadClubs();
+            } catch (err) {
+              alertError.textContent = 'Failed to add organizer.';
+            }
+          });
+
+          card.appendChild(addOrgForm);
+          container.appendChild(card);
+        });
+      } catch (err) {
+        container.textContent = '';
+        errorContainer.textContent = '';
+        const globalErr = document.createElement('div');
+        globalErr.className = 'error-message';
+        globalErr.textContent = 'Could not load clubs, please try again.';
+        errorContainer.appendChild(globalErr);
+      }
+    }
+
+    document.getElementById('createClubForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const clubNameInput = document.getElementById('clubName');
+      const createClubError = document.getElementById('createClubError');
+      createClubError.textContent = '';
+
+      try {
+        const res = await fetch('/api/admin/clubs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: clubNameInput.value })
+        });
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          createClubError.textContent = data.message || 'Failed to create club.';
+          return;
+        }
+        clubNameInput.value = '';
+        loadClubs();
+      } catch (err) {
+        createClubError.textContent = 'Failed to create club.';
+      }
+    });
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      } catch (err) {
+        console.error('Sign out failed:', err);
+      }
+    });
+
+    loadUser();
+    loadClubs();
+  </script>
+</body>
+</html>

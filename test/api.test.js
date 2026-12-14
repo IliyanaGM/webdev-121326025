@@ -1401,3 +1401,20 @@ test('AC-42: member gets 403 and visitor 401 on all admin routes', async () => {
     assert.strictEqual(dataMember.error, 'NotAdmin');
   }
 });
+
+test("AC-42: /api/auth/me tells the page the user is an admin", async () => {
+  await resetDatabase();
+  await createUser('admin@example.com', 'admin', 'Password123!');
+  const { baseUrl, close } = await startServer();
+  try {
+    const adminCookie = await signIn(baseUrl, 'admin@example.com', 'Password123!');
+    const res = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Cookie: adminCookie }
+    });
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.user.role, 'admin');
+  } finally {
+    await close();
+  }
+});

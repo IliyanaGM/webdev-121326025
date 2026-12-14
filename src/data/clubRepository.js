@@ -20,3 +20,56 @@ export async function findClubsOrganizedBy(userId, client = pool) {
   const result = await client.query(query, [userId]);
   return result.rows;
 }
+
+export async function findClubById(id, client = pool) {
+  const query = `
+    SELECT id, name FROM clubs WHERE id = $1;
+  `;
+  const result = await client.query(query, [id]);
+  return result.rows[0] || null;
+}
+
+export async function insertClub(name, client = pool) {
+  const query = `
+    INSERT INTO clubs (name) VALUES ($1) RETURNING id, name;
+  `;
+  const result = await client.query(query, [name]);
+  return result.rows[0];
+}
+
+export async function findAllClubsWithOrganizers(client = pool) {
+  const query = `
+    SELECT
+      c.id,
+      c.name,
+      COALESCE(
+        json_agg(
+          json_build_object('id', u.id, 'name', u.name, 'email', u.email)
+          ORDER BY u.email
+        ) FILTER (WHERE u.id IS NOT NULL),
+        '[]'
+      ) AS organizers
+    FROM clubs c
+    LEFT JOIN club_organizers co ON c.id = co.club_id
+    LEFT JOIN users u ON co.user_id = u.id
+    GROUP BY c.id
+    ORDER BY c.name ASC;
+  `;
+  const result = await client.query(query);
+  return result.rows;
+}
+
+export async function insertClubOrganizer(clubId, userId, client = pool) {
+  const query = `
+    INSERT INTO club_organizers (club_id, user_id) VALUES ($1, $2);
+  `;
+  await client.query(query, [clubId, userId]);
+}
+
+export async function deleteClubOrganizer(clubId, userId, client = pool) {
+  const query = `
+    DELETE FROM club_organizers WHERE club_id = $1 AND user_id = $2;
+  `;
+  const result = await client.query(query, [clubId, userId]);
+  return result.rowCount > 0;
+}

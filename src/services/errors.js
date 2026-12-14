@@ -109,3 +109,45 @@ export class UserNotFound extends Error {
     this.name = 'UserNotFound';
   }
 }
+
+export class NotAdmin extends Error {
+  constructor(message = 'Only an administrator can do that') {
+    super(message);
+    this.name = 'NotAdmin';
+  }
+}
+
+export class InvalidClubInput extends Error {
+  constructor(message = 'Please give a club name') {
+    super(message);
+    this.name = 'InvalidClubInput';
+  }
+}
+
+export class ClubNameTaken extends Error {
+  constructor(message = 'A club with that name already exists') {
+    super(message);
+    this.name = 'ClubNameTaken';
+  }
+}
+
+export class ClubNotFound extends Error {
+  constructor(message = 'Club not found') {
+    super(message);
+    this.name = 'ClubNotFound';
+  }
+}
+
+export class AlreadyOrganizer extends Error {
+  constructor(message = 'User is already an organizer of this club') {
+    super(message);
+    this.name = 'AlreadyOrganizer';
+  }
+}
+
+export class OrganizerNotFound extends Error {
+  constructor(message = 'Organizer not found') {
+    super(message);
+    this.name = 'OrganizerNotFound';
+  }
+}

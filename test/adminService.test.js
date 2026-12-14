@@ -183,3 +183,20 @@ test("AC-42: a member and an organizer calling each of the four functions -> Not
   assert.strictEqual(clubsAfter, clubsBefore);
   assert.strictEqual(orgsAfter, orgsBefore);
 });
+
+test("AC-38: createClub without a name is refused", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  await rejectsWith(async () => {
+    await serviceCreateClub(admin.id, {});
+  }, 'InvalidClubInput');
+});
+
+test("AC-40: addOrganizer without an e-mail is refused", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Coding Club' });
+  await rejectsWith(async () => {
+    await addOrganizer(admin.id, club.id, undefined);
+  }, 'UserNotFound');
+});

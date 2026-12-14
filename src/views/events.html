@@ -101,7 +101,9 @@
     <div id="eventsContainer" class="state-message">Loading events...</div>
   </main>
 
-  <script>
+  <script type="module">
+    import { formatEventDate } from '/js/format.js';
+
     async function loadUser() {
       try {
         const res = await fetch('/api/auth/me');
@@ -162,7 +164,7 @@
 
           const meta = document.createElement('div');
           meta.className = 'meta';
-          meta.textContent = `Date: ${new Date(event.date).toLocaleString()} | Place: ${event.place}`;
+          meta.textContent = `Date: ${formatEventDate(event.date)} | Place: ${event.place}`;
           card.appendChild(meta);
 
           const freeDiv = document.createElement('div');

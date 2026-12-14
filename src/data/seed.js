@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import pool from './db.js';
 
-export async function runSeeds({ demoUsers = process.env.NODE_ENV !== 'production', organizerEmail = process.env.ORGANIZER_EMAIL } = {}) {
+export async function runSeeds({ demoUsers = process.env.NODE_ENV !== 'production', organizerEmail = process.env.ORGANIZER_EMAIL, adminEmail = process.env.ADMIN_EMAIL } = {}) {
   const client = await pool.connect();
   try {
     // Seed club
@@ -9,7 +9,7 @@ export async function runSeeds({ demoUsers = process.env.NODE_ENV !== 'productio
       INSERT INTO clubs (name) VALUES ('Coding Club')
       ON CONFLICT (name) DO NOTHING;
     `);
-    
+
     const clubRes = await client.query('SELECT id FROM clubs WHERE name = $1', ['Coding Club']);
     const clubId = clubRes.rows[0].id;
 
@@ -45,6 +45,19 @@ export async function runSeeds({ demoUsers = process.env.NODE_ENV !== 'productio
         `, [clubId, userId]);
       } else {
         console.log(`Organizer email not found in users: ${organizerEmail}`);
+      }
+    }
+
+    if (adminEmail) {
+      const normalizedEmail = adminEmail.trim().toLowerCase();
+      const userRes = await client.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
+      if (userRes.rows.length > 0) {
+        const userId = userRes.rows[0].id;
+        await client.query(`
+          UPDATE users SET role = 'admin' WHERE id = $1;
+        `, [userId]);
+      } else {
+        console.log(`Admin email not found in users: ${adminEmail}`);
       }
     }
 

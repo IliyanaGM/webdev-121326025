@@ -134,6 +134,10 @@ header a.btn, header .btn, header button {
   color: var(--color-header-bg);
 }
 
+header button {
+  min-height: 44px;
+}
+
 header a.btn:hover:not(:disabled), header .btn:hover:not(:disabled), header button:hover:not(:disabled) {
   background: var(--color-bg);
   color: var(--color-header-bg);
@@ -330,6 +334,14 @@ header nav {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-lg);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  min-height: 44px;
 }
 
 header nav a {

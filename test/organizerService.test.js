@@ -195,6 +195,17 @@ test('AC-9: getEvent for id 999999 and "abc" throws EventNotFound', async () => 
   }
 });
 
+test('AC-44: getEvent returns the club name and description', async () => {
+  await resetDatabase();
+  const clubRes = await pool.query("INSERT INTO clubs (name, description) VALUES ('Chess Club', 'Weekly games') RETURNING id, name, description");
+  const club = clubRes.rows[0];
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 10 });
+  const user = await createUser('user@example.com', 'member');
+  const result = await getEvent(user.id, event.id);
+  assert.strictEqual(result.event.clubName, 'Chess Club');
+  assert.strictEqual(result.event.clubDescription, 'Weekly games');
+});
+
 test('AC-9: listMyClubs returns organizing clubs for organizer and empty array for member', async () => {
   const { club1, org1, member } = await setup();
   const orgClubs = await listMyClubs(org1.id);

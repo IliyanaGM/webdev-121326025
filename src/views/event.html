@@ -23,13 +23,13 @@
     }
     .event-detail h2 {
       margin-top: 0;
-      font-size: 1.25rem;
+      font-size: var(--font-size-lg);
       color: var(--color-text);
       margin-bottom: var(--spacing-sm);
     }
-    .event-detail h3 {
+    .event-detail .section-heading {
       margin-top: var(--spacing-md);
-      font-size: 1.1rem;
+      font-size: var(--font-size-md);
       color: var(--color-text);
       margin-bottom: var(--spacing-sm);
     }
@@ -53,13 +53,15 @@
       border-top: 1px solid var(--color-border);
       padding-top: var(--spacing-md);
     }
-    .sign-ups-section h3 {
+    .sign-ups-section .section-heading {
       margin-top: 0;
+      font-size: var(--font-size-md);
       color: var(--color-text);
+      margin-bottom: var(--spacing-sm);
     }
     .sign-ups-list {
       list-style-type: disc;
-      padding-left: 1.5rem;
+      padding-left: var(--spacing-lg);
       margin: var(--spacing-sm) 0;
       color: var(--color-text);
     }
@@ -92,6 +94,11 @@
     .club-chip {
       display: inline-block;
       margin-bottom: var(--spacing-md);
+    }
+    .event-action-area {
+      margin-top: var(--spacing-md);
+      display: flex;
+      gap: var(--spacing-md);
     }
   </style>
 </head>
@@ -222,9 +229,10 @@
         card.appendChild(metaRow);
 
         if (event.description) {
-          const h3 = document.createElement('h3');
-          h3.textContent = 'About this event';
-          card.appendChild(h3);
+          const h2 = document.createElement('h2');
+          h2.className = 'section-heading';
+          h2.textContent = 'About this event';
+          card.appendChild(h2);
 
           const desc = document.createElement('div');
           desc.className = 'description';
@@ -234,9 +242,7 @@
 
         if (canManage) {
           const actionArea = document.createElement('div');
-          actionArea.style.marginTop = 'var(--spacing-md)';
-          actionArea.style.display = 'flex';
-          actionArea.style.gap = 'var(--spacing-md)';
+          actionArea.className = 'event-action-area';
 
           const editBtn = document.createElement('a');
           editBtn.href = `/events/${event.id}/edit`;
@@ -286,9 +292,10 @@
           const signUpsSection = document.createElement('div');
           signUpsSection.className = 'sign-ups-section';
 
-          const signUpsH3 = document.createElement('h3');
-          signUpsH3.textContent = 'Who is coming';
-          signUpsSection.appendChild(signUpsH3);
+          const signUpsH2 = document.createElement('h2');
+          signUpsH2.className = 'section-heading';
+          signUpsH2.textContent = 'Who is coming';
+          signUpsSection.appendChild(signUpsH2);
 
           const signUpsListContainer = document.createElement('div');
           signUpsListContainer.textContent = 'Loading sign-ups…';

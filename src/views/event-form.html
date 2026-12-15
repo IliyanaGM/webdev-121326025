@@ -9,11 +9,11 @@
   <script type="module" src="/js/theme.js"></script>
   <style>
     .form-group {
-      margin-bottom: 1.25rem;
+      margin-bottom: var(--spacing-lg);
     }
     label {
       display: block;
-      margin-bottom: 0.5rem;
+      margin-bottom: var(--spacing-sm);
       font-weight: 500;
     }
     textarea {
@@ -22,32 +22,54 @@
     }
     .state-message {
       text-align: center;
-      padding: 3rem;
+      padding: var(--spacing-2xl);
       color: var(--color-muted);
-      font-size: 1.1rem;
+      font-size: var(--font-size-md);
     }
     .error-message {
       color: var(--color-danger-text);
       background: var(--color-danger-bg);
       border: 1px solid var(--color-danger-border);
-      padding: 1rem;
+      padding: var(--spacing-md);
       border-radius: var(--radius-sm);
-      margin-bottom: 1rem;
+      margin-bottom: var(--spacing-md);
     }
     .back-link {
       display: inline-block;
-      margin-top: 1rem;
+      margin-top: var(--spacing-md);
     }
     .actions {
       display: flex;
-      gap: 1rem;
+      gap: var(--spacing-md);
       align-items: center;
-      margin-top: 1.5rem;
+      margin-top: var(--spacing-lg);
     }
     .model-suggestion-note {
       color: var(--color-muted);
       font-size: var(--font-size-sm);
-      margin-top: 0.5rem;
+      margin-top: var(--spacing-sm);
+    }
+    .form-title {
+      font-size: var(--font-size-xl);
+      margin-top: 0;
+      margin-bottom: var(--spacing-md);
+      color: var(--color-text);
+    }
+    .notes-hint {
+      font-size: var(--font-size-sm);
+      color: var(--color-muted);
+      margin-bottom: var(--spacing-sm);
+    }
+    .suggest-btn {
+      margin-top: var(--spacing-sm);
+    }
+    .suggest-note {
+      margin-top: var(--spacing-sm);
+      font-size: var(--font-size-sm);
+      color: var(--color-muted);
+    }
+    .cancel-link {
+      margin-top: 0;
     }
   </style>
 </head>
@@ -202,7 +224,8 @@
       mainContainer.textContent = '';
       mainContainer.className = 'form-container';
 
-      const h1 = document.createElement('h2');
+      const h1 = document.createElement('h1');
+      h1.className = 'form-title';
       h1.textContent = config.mode === 'edit' ? 'Edit event' : 'New event';
       mainContainer.appendChild(h1);
 
@@ -311,9 +334,7 @@
       notesGroup.appendChild(notesLabel);
 
       const notesHint = document.createElement('div');
-      notesHint.style.fontSize = '0.85rem';
-      notesHint.style.color = 'var(--color-muted)';
-      notesHint.style.marginBottom = '0.5rem';
+      notesHint.className = 'notes-hint';
       notesHint.textContent = 'Short notes for the model, for example: beginners welcome, bring a laptop. Not saved.';
       notesGroup.appendChild(notesHint);
 
@@ -324,13 +345,11 @@
       const suggestBtn = document.createElement('button');
       suggestBtn.type = 'button';
       suggestBtn.textContent = 'Suggest description';
-      suggestBtn.style.marginTop = '0.5rem';
+      suggestBtn.className = 'suggest-btn';
       notesGroup.appendChild(suggestBtn);
 
       const suggestNote = document.createElement('div');
-      suggestNote.style.marginTop = '0.5rem';
-      suggestNote.style.fontSize = '0.9rem';
-      suggestNote.style.color = 'var(--color-muted)';
+      suggestNote.className = 'suggest-note';
       notesGroup.appendChild(suggestNote);
 
       form.appendChild(notesGroup);
@@ -472,8 +491,7 @@
 
       const cancelLink = document.createElement('a');
       cancelLink.href = config.mode === 'edit' ? `/events/${config.eventId}` : '/events';
-      cancelLink.className = 'back-link';
-      cancelLink.style.marginTop = '0';
+      cancelLink.className = 'back-link cancel-link';
       cancelLink.textContent = 'Cancel';
       actionsDiv.appendChild(cancelLink);
 

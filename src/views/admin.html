@@ -10,15 +10,15 @@
   <style>
     .state-message {
       text-align: center;
-      padding: 3rem;
+      padding: var(--spacing-2xl);
       color: var(--color-muted);
-      font-size: 1.1rem;
+      font-size: var(--font-size-md);
     }
     .error-message {
       color: var(--color-danger-text);
       background: var(--color-danger-bg);
       border: 1px solid var(--color-danger-border);
-      padding: 1rem;
+      padding: var(--spacing-md);
       border-radius: var(--radius-sm);
       margin-bottom: var(--spacing-md);
     }
@@ -47,7 +47,7 @@
     }
     .form-group label {
       display: block;
-      margin-bottom: 0.5rem;
+      margin-bottom: var(--spacing-sm);
       font-weight: 500;
     }
     .organizer-list,
@@ -58,7 +58,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 0.25rem 0;
+      padding: var(--spacing-xs) 0;
       gap: var(--spacing-sm);
     }
     .organizer-info {
@@ -77,7 +77,7 @@
     [role="alert"] {
       color: var(--color-danger-text);
       font-size: var(--font-size-sm);
-      margin-top: 0.25rem;
+      margin-top: var(--spacing-xs);
     }
     .form-actions {
       display: flex;
@@ -109,6 +109,10 @@
     .club-view,
     .club-edit-form {
       align-self: stretch;
+    }
+    .organizer-header {
+      color: var(--color-text);
+      margin: 0;
     }
   </style>
 </head>
@@ -338,7 +342,7 @@
 
           const orgHeader = document.createElement('h3');
           orgHeader.textContent = 'Organizers';
-          orgHeader.style.color = 'var(--color-text)';
+          orgHeader.className = 'organizer-header';
           card.appendChild(orgHeader);
 
           const orgList = document.createElement('div');

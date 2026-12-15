@@ -156,12 +156,18 @@ header a.btn:hover:not(:disabled), header .btn:hover:not(:disabled), header butt
   transition: transform var(--transition), box-shadow var(--transition);
 }
 
-.event-card h3 a {
+.card-title {
+  margin-top: 0;
+  font-size: var(--font-size-lg);
+  color: var(--color-primary);
+}
+
+.card-title a {
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
 }
 
-.event-card h3 a:hover {
+.card-title a:hover {
   text-decoration-thickness: 2px;
 }
 
@@ -172,7 +178,7 @@ header a.btn:hover:not(:disabled), header .btn:hover:not(:disabled), header butt
 
 .chip-success {
   display: inline-block;
-  padding: 0.2rem 0.7rem;
+  padding: var(--spacing-xs) var(--spacing-sm);
   border-radius: var(--radius-pill);
   font-size: var(--font-size-sm);
   font-weight: 600;
@@ -188,7 +194,7 @@ header a.btn:hover:not(:disabled), header .btn:hover:not(:disabled), header butt
 
 .event-card h3 {
   margin-top: 0;
-  color: var(--color-primary);
+  color: var(--color-text);
 }
 
 .meta {
@@ -199,7 +205,7 @@ header a.btn:hover:not(:disabled), header .btn:hover:not(:disabled), header butt
 
 .chip {
   display: inline-block;
-  padding: 0.2rem 0.7rem;
+  padding: var(--spacing-xs) var(--spacing-sm);
   border-radius: var(--radius-pill);
   font-size: var(--font-size-sm);
   font-weight: 600;
@@ -209,7 +215,7 @@ header a.btn:hover:not(:disabled), header .btn:hover:not(:disabled), header butt
 
 .chip-warn {
   display: inline-block;
-  padding: 0.2rem 0.7rem;
+  padding: var(--spacing-xs) var(--spacing-sm);
   border-radius: var(--radius-pill);
   font-size: var(--font-size-sm);
   font-weight: 600;
@@ -242,7 +248,7 @@ header a.btn:hover:not(:disabled), header .btn:hover:not(:disabled), header butt
 
 .brand {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-lg);
   font-weight: 700;
   color: var(--color-on-header);
 }
@@ -286,7 +292,7 @@ body.app > :not(header):not(script) { max-width: 1100px;
 body.app.narrow > :not(header):not(script) { max-width: 760px; }
 
 .theme-toggle { min-width: 44px; min-height: 44px; padding: 0;
-  font-size: 1.25rem; line-height: 1; border-radius: var(--radius-pill); background: transparent; border: 1px solid var(--color-on-header); }
+  font-size: var(--font-size-lg); line-height: 1; border-radius: var(--radius-pill); background: transparent; border: 1px solid var(--color-on-header); }
 
 .btn-danger-secondary {
   background: transparent;
@@ -308,7 +314,7 @@ body.app.narrow > :not(header):not(script) { max-width: 760px; }
 
 .brand {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-lg);
   font-weight: 700;
   color: var(--color-on-header);
   text-decoration: none;
@@ -423,7 +429,7 @@ header nav a[aria-current="page"] {
 }
 
 .club-title {
-  font-size: 1.25rem;
+  font-size: var(--font-size-lg);
   margin: 0;
   color: var(--color-text);
 }

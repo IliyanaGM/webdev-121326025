@@ -10,22 +10,22 @@
   <style>
     .state-message {
       text-align: center;
-      padding: 3rem;
+      padding: var(--spacing-2xl);
       color: var(--color-muted);
-      font-size: 1.1rem;
+      font-size: var(--font-size-md);
     }
     .error-message {
       color: var(--color-danger-text);
       background: var(--color-danger-bg);
       border: 1px solid var(--color-danger-border);
-      padding: 1rem;
+      padding: var(--spacing-md);
       border-radius: var(--radius-sm);
       margin-bottom: var(--spacing-md);
     }
     .event-error {
       color: var(--color-danger);
       font-size: var(--font-size-sm);
-      margin-top: 0.75rem;
+      margin-top: var(--spacing-sm);
     }
     .action-area {
       margin-top: var(--spacing-md);
@@ -78,6 +78,25 @@
       flex-direction: column;
       gap: var(--spacing-sm);
     }
+    .join-title {
+      margin: 0;
+      font-size: var(--font-size-base);
+    }
+    .align-start {
+      align-self: flex-start;
+    }
+    .filter-row {
+      display: flex;
+      gap: var(--spacing-sm);
+    }
+    .join-status {
+      font-size: var(--font-size-sm);
+      color: var(--color-success-text);
+    }
+    .join-error {
+      font-size: var(--font-size-sm);
+      color: var(--color-danger-text);
+    }
     .club-chip {
       margin-bottom: var(--spacing-sm);
     }
@@ -119,7 +138,7 @@
     <h1>Upcoming Events</h1>
     <div id="errorContainer"></div>
     <div id="filterGroupContainer" class="filter-group">
-      <div role="group" aria-label="Show" style="display: flex; gap: var(--spacing-sm);">
+      <div role="group" aria-label="Show" class="filter-row">
         <button type="button" id="filterAllBtn" class="filter-toggle-btn" aria-pressed="true">All events</button>
         <button type="button" id="filterClubsBtn" class="filter-toggle-btn" aria-pressed="false">My clubs</button>
         <button type="button" id="filterMineBtn" class="filter-toggle-btn" aria-pressed="false">My sign-ups</button>
@@ -132,15 +151,15 @@
       <aside id="sidePanel" style="display: none;">
         <div id="joinClubContainer">
           <form id="joinClubForm" class="join-box">
-            <h3 style="margin: 0; font-size: 1rem;">🔑 Join a club</h3>
+            <h2 class="join-title">🔑 Join a club</h2>
             <p class="hint" id="joinHint">Ask an organizer of the club for its code.</p>
             <div>
               <label for="joinCode">Club join code</label>
               <input type="text" id="joinCode" autocomplete="off" required aria-describedby="joinHint">
             </div>
-            <button type="submit" class="btn" style="align-self: flex-start;">Join</button>
-            <div role="status" id="joinStatus" style="font-size: var(--font-size-sm); color: var(--color-success-text);"></div>
-            <div role="alert" id="joinError" style="font-size: var(--font-size-sm); color: var(--color-danger-text);"></div>
+            <button type="submit" class="btn align-start">Join</button>
+            <div role="status" id="joinStatus" class="join-status"></div>
+            <div role="alert" id="joinError" class="join-error"></div>
           </form>
         </div>
       </aside>
@@ -218,12 +237,13 @@
         eyebrow.textContent = event.clubName;
         card.appendChild(eyebrow);
 
-        const h3 = document.createElement('h3');
+        const h2 = document.createElement('h2');
+        h2.className = 'card-title';
         const titleLink = document.createElement('a');
         titleLink.href = `/events/${event.id}`;
         titleLink.textContent = event.title;
-        h3.appendChild(titleLink);
-        card.appendChild(h3);
+        h2.appendChild(titleLink);
+        card.appendChild(h2);
 
         const meta = document.createElement('div');
         meta.className = 'meta';

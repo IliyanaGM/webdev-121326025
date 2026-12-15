@@ -36,7 +36,7 @@ export async function registerUser({ email, password, name }) {
     throw new InvalidEmail();
   }
 
-  if (!password || typeof password !== 'string' || password.length < 8) {
+  if (!password || typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
     throw new WeakPassword();
   }
 

@@ -48,7 +48,7 @@ export class InvalidEmail extends Error {
 }
 
 export class WeakPassword extends Error {
-  constructor(message = 'Password must be at least 8 characters') {
+  constructor(message = 'Password must be at least 8 characters and at most 72 bytes (about 36 Cyrillic letters)') {
     super(message);
     this.name = 'WeakPassword';
   }

@@ -19,6 +19,7 @@ Club events.
 - No email confirmations or reminders: members see their sign-ups on the site.
 - No recurring events: each event is created on its own, with one date and time.
 - No comments, chat or messages between members.
+- No club membership yet: any registered user can sign up for any upcoming event. Possible next step: each club gets a join code; a member enters the code to join, and only members see and sign up for that club's events.
 
 ## Constraints
 - Node with Express, PostgreSQL, plain HTML, CSS and JavaScript in the UI.
@@ -175,12 +176,12 @@ Where the code does not match the layers
 | AC-34 | test/organizerService.test.js "AC-34: editing an event whose date has passed gives EventInPast…"; test/api.test.js "AC-34: event 2 days in the past; org1 PUT with valid data -> 409 EventInPast…" |
 | AC-35 | test/api.test.js "AC-35: no cookie: POST, PUT and GET sign-ups -> all 401…" |
 | AC-36 | test/organizerService.test.js "AC-36: org1 calling signUpForEvent for an event of club1 throws OrganizerCannotSignUp…" and "AC-36: org2 (organizer of club2) … succeeds…"; test/api.test.js "AC-36: org1 POST /api/events/:id/sign-ups on a club1 event -> 403…" |
-| AC-37 | to do |
-| AC-38 | to do |
-| AC-39 | to do |
-| AC-40 | to do |
-| AC-41 | to do |
-| AC-42 | to do |
+| AC-37 | test/adminService.test.js "AC-37: createClub by admin returns the club and listClubs has it"; test/api.test.js "AC-37: admin creates a club and sees it in the list" |
+| AC-38 | test/adminService.test.js "AC-38: empty name -> InvalidClubInput, existing name -> ClubNameTaken; clubs row count unchanged in both" and "AC-38: createClub without a name is refused"; test/api.test.js "AC-38: empty or duplicate club name is refused" |
+| AC-39 | test/adminService.test.js "AC-39: addOrganizer by e-mail (upper case + spaces in the input still works) -> row in club_organizers, listClubs shows the user, and createEvent for that club by that user now succeeds"; test/api.test.js "AC-39: admin adds an organizer by e-mail" |
+| AC-40 | test/adminService.test.js "AC-40: unknown e-mail -> UserNotFound, same person twice -> AlreadyOrganizer, club id 999999 and 'abc' -> ClubNotFound; club_organizers count unchanged" and "AC-40: addOrganizer without an e-mail is refused"; test/api.test.js "AC-40: unknown e-mail, second add and unknown club are refused" |
+| AC-41 | test/adminService.test.js "AC-41: removeOrganizer -> row gone, not listed, and createEvent by that user now throws NotClubOrganizer; removing someone who is not an organizer -> OrganizerNotFound"; test/api.test.js "AC-41: admin removes an organizer" |
+| AC-42 | test/adminService.test.js "AC-42: a member and an organizer calling each of the four functions -> NotAdmin; nothing changes"; test/api.test.js "AC-42: member gets 403 and visitor 401 on all admin routes" and "AC-42: /api/auth/me tells the page the user is an admin" |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -224,3 +225,7 @@ Where the code does not match the layers
 - Passed: all six tests in test/slice1.test.js passed at once, because the code was built in exercise 2 (85 tests in all). AC-1 inserts events out of date order and checks that they come back sorted.
 - To show the tests bite: with `ON CONFLICT (name) DO NOTHING` removed from the seed, only AC-17 failed (duplicate key `clubs_name_key`); restored with `git restore`.
 - Changed: nothing in the spec.
+
+### Slice 6
+- Passed: AC-37 to AC-42, with service tests in test/adminService.test.js and API tests in test/api.test.js.
+- Clubs have a name only (the topic form also listed a description — planned next); the admin is chosen with ADMIN_EMAIL at start (no screen to make someone admin); /api/auth/me already returned role, so no code change was needed there.

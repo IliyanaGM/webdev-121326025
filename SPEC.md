@@ -143,11 +143,7 @@ Where the code does not match the layers
 - [AC-44] An administrator can give a club an optional description (trimmed, at most 500 characters); it is shown on /admin and on the event page. A longer description gets 422 InvalidClubInput and no club is created.
 
 ### Slice 9: delete an event
-- [AC-45] An organizer of the event's club can delete an upcoming event:
-DELETE /api/events/:id answers 204 and the event and its sign-ups are gone.
-A member or an organizer of another club gets 403 NotClubOrganizer, an
-unknown id or "abc" gets 404 EventNotFound, a past event gets 409
-EventInPast, a visitor gets 401; in every refused case nothing changes.
+- [AC-45] An organizer of the event's club can delete an upcoming event: DELETE /api/events/:id answers 204 and the event and its sign-ups are gone. A member or an organizer of another club gets 403 NotClubOrganizer, an unknown id or "abc" gets 404 EventNotFound, a past event gets 409 EventInPast, a visitor gets 401; in every refused case nothing changes.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->

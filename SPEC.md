@@ -271,3 +271,6 @@ Where the code does not match the layers
 
 ### Slice 11
 - Passed: AC-49. The first plan counted all events globally and would have changed the production seed; the first seed.js edit changed base event dates; Coding Club had no description in dev; `.section-divider` was invisible. Decided: demo data only in the demoUsers branch, per-event idempotency, and fixed 18:30 Bulgarian time (16:30 UTC).
+
+### Slice 12
+- Passed: AC-50. A PATCH without a description keeps the current one; non-string name or description is rejected with 422. findClubById now also selects description (not the join code, which stays private). The first rethrow test mocked every query and never reached the UPDATE - fixed to mock only "UPDATE clubs". The first UI had unlinked labels, no focus handling and inline styles - fixed. Description in the club card is clamped to three lines so all cards line up.

@@ -120,7 +120,7 @@
       <aside id="sidePanel" style="display: none;">
         <div id="joinClubContainer">
           <form id="joinClubForm" class="join-box">
-            <h3 style="margin-top: 0; font-size: 1rem;">🔑 Join a club</h3>
+            <h3 style="margin: 0; font-size: 1rem;">🔑 Join a club</h3>
             <p class="hint" id="joinHint">Ask an organizer of the club for its code.</p>
             <div>
               <label for="joinCode">Club join code</label>
@@ -201,6 +201,11 @@
         card.className = 'event-card';
         card.dataset.eventId = event.id;
 
+        const eyebrow = document.createElement('div');
+        eyebrow.className = 'eyebrow';
+        eyebrow.textContent = event.clubName;
+        card.appendChild(eyebrow);
+
         const h3 = document.createElement('h3');
         const titleLink = document.createElement('a');
         titleLink.href = `/events/${event.id}`;
@@ -208,25 +213,28 @@
         h3.appendChild(titleLink);
         card.appendChild(h3);
 
-        const clubChip = document.createElement('span');
-        clubChip.className = 'chip club-chip';
-        clubChip.textContent = event.clubName;
-        card.appendChild(clubChip);
-
         const meta = document.createElement('div');
         meta.className = 'meta';
-        meta.textContent = `📅 ${formatEventDate(event.date)} · 📍 ${event.place}`;
-        card.appendChild(meta);
 
+        const dateSpan = document.createElement('span');
+        dateSpan.className = 'meta-item';
+        dateSpan.textContent = `📅 ${formatEventDate(event.date)}`;
+
+        const placeSpan = document.createElement('span');
+        placeSpan.className = 'meta-item';
+        placeSpan.textContent = `📍 ${event.place}`;
+
+        const freeText = event.freePlaces === 0 ? 'Full' : `${event.freePlaces} places free`;
         const freeSpan = document.createElement('span');
-        if (event.freePlaces === 0) {
-          freeSpan.className = 'chip chip-warn';
-          freeSpan.textContent = 'Full';
-        } else {
-          freeSpan.className = event.freePlaces <= 5 ? 'chip chip-warn' : 'chip';
-          freeSpan.textContent = `${event.freePlaces} places free`;
-        }
-        card.appendChild(freeSpan);
+        freeSpan.className = 'meta-item';
+        freeSpan.textContent = freeText;
+
+        meta.appendChild(dateSpan);
+        meta.append(' · ');
+        meta.appendChild(placeSpan);
+        meta.append(' · ');
+        meta.appendChild(freeSpan);
+        card.appendChild(meta);
 
         const actionArea = document.createElement('div');
         actionArea.className = 'action-area';
@@ -241,7 +249,8 @@
           actionArea.appendChild(statusSpan);
 
           const cancelBtn = document.createElement('button');
-          cancelBtn.textContent = 'Cancel';
+          cancelBtn.className = 'btn-secondary';
+          cancelBtn.textContent = 'Cancel sign-up';
           cancelBtn.addEventListener('click', async () => {
             cancelBtn.disabled = true;
             cancelBtn.textContent = 'Cancelling…';
@@ -258,14 +267,14 @@
                 const errData = await cancelRes.json().catch(() => ({}));
                 errorDiv.textContent = errData.message || 'Could not cancel right now, please try again.';
                 cancelBtn.disabled = false;
-                cancelBtn.textContent = 'Cancel';
+                cancelBtn.textContent = 'Cancel sign-up';
                 return;
               }
               loadEvents();
             } catch (err) {
               errorDiv.textContent = 'Could not reach the server, please try again';
               cancelBtn.disabled = false;
-              cancelBtn.textContent = 'Cancel';
+              cancelBtn.textContent = 'Cancel sign-up';
             }
           });
           actionArea.appendChild(cancelBtn);
@@ -280,6 +289,12 @@
           notMemberText.textContent = 'Join the club to sign up';
           actionArea.appendChild(notMemberText);
         } else if (event.freePlaces > 0) {
+          if (event.freePlaces <= 5) {
+            const warnChip = document.createElement('span');
+            warnChip.className = 'chip chip-warn';
+            warnChip.textContent = 'Few places left';
+            actionArea.appendChild(warnChip);
+          }
           const signUpBtn = document.createElement('button');
           signUpBtn.textContent = 'Sign up';
           signUpBtn.addEventListener('click', async () => {

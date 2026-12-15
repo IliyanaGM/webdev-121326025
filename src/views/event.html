@@ -40,6 +40,7 @@
       display: flex;
       align-items: center;
       gap: var(--spacing-sm);
+      flex-wrap: wrap;
     }
     .description {
       margin-bottom: var(--spacing-md);
@@ -169,39 +170,56 @@
         const card = document.createElement('div');
         card.className = 'event-detail';
 
+        const eyebrow = document.createElement('div');
+        eyebrow.className = 'eyebrow';
+        eyebrow.textContent = event.clubName;
+        card.appendChild(eyebrow);
+
         const h1 = document.createElement('h1');
         h1.textContent = event.title;
         card.appendChild(h1);
 
-        const clubChip = document.createElement('span');
-        clubChip.className = 'chip club-chip';
-        clubChip.textContent = event.clubName;
-        card.appendChild(clubChip);
+        if (canManage) {
+          const orgSpan = document.createElement('span');
+          orgSpan.className = 'chip club-chip';
+          orgSpan.textContent = 'You organize this event';
+          card.appendChild(orgSpan);
+        } else if (event.freePlaces <= 5) {
+          const warnChip = document.createElement('span');
+          warnChip.className = 'chip chip-warn club-chip';
+          warnChip.textContent = event.freePlaces === 0 ? 'Full' : 'Few places left';
+          card.appendChild(warnChip);
+        }
 
         if (event.joinCode) {
-          const joinCodeMeta = document.createElement('p');
+          const joinCodeMeta = document.createElement('div');
           joinCodeMeta.className = 'meta-row';
           joinCodeMeta.textContent = `Join code: ${event.joinCode}`;
           card.appendChild(joinCodeMeta);
         }
 
-        const dateRow = document.createElement('div');
-        dateRow.className = 'meta-row';
-        dateRow.textContent = `📅 ${formatEventDate(event.event_date)}`;
-        card.appendChild(dateRow);
+        const metaRow = document.createElement('div');
+        metaRow.className = 'meta-row';
+        const freeText = event.freePlaces === 0 ? 'Full' : `${event.freePlaces} of ${event.capacity} places free`;
 
-        const placeRow = document.createElement('div');
-        placeRow.className = 'meta-row';
-        placeRow.textContent = `📍 ${event.place}`;
-        card.appendChild(placeRow);
+        const dateSpan = document.createElement('span');
+        dateSpan.className = 'meta-item';
+        dateSpan.textContent = `📅 ${formatEventDate(event.event_date)}`;
 
-        const placesRow = document.createElement('div');
-        placesRow.className = 'meta-row';
-        const placesSpan = document.createElement('span');
-        placesSpan.className = event.freePlaces <= 5 ? 'chip chip-warn' : 'chip';
-        placesSpan.textContent = `${event.freePlaces} of ${event.capacity} places free`;
-        placesRow.appendChild(placesSpan);
-        card.appendChild(placesRow);
+        const placeSpan = document.createElement('span');
+        placeSpan.className = 'meta-item';
+        placeSpan.textContent = `📍 ${event.place}`;
+
+        const freeSpan = document.createElement('span');
+        freeSpan.className = 'meta-item';
+        freeSpan.textContent = freeText;
+
+        metaRow.appendChild(dateSpan);
+        metaRow.append(' · ');
+        metaRow.appendChild(placeSpan);
+        metaRow.append(' · ');
+        metaRow.appendChild(freeSpan);
+        card.appendChild(metaRow);
 
         if (event.description) {
           const h3 = document.createElement('h3');
@@ -212,13 +230,6 @@
           desc.className = 'description';
           desc.textContent = event.description;
           card.appendChild(desc);
-        }
-
-        if (canManage) {
-          const orgSpan = document.createElement('span');
-          orgSpan.className = 'chip club-chip';
-          orgSpan.textContent = 'You organize this event';
-          card.appendChild(orgSpan);
         }
 
         if (canManage) {

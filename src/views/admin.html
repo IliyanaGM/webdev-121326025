@@ -83,7 +83,7 @@
     <h1>Administration</h1>
     <div id="errorContainer"></div>
 
-    <section id="newClubSection" class="form-container">
+    <section id="newClubSection" class="form-container narrow-form">
       <h2>New club</h2>
       <form id="createClubForm">
         <div class="form-group">
@@ -149,17 +149,20 @@
           const card = document.createElement('div');
           card.className = 'event-card';
 
-          const h2 = document.createElement('h2');
-          h2.textContent = club.name;
-          card.appendChild(h2);
+          const headerRow = document.createElement('div');
+          headerRow.className = 'club-header-row';
 
-          const joinCodeP = document.createElement('p');
-          joinCodeP.className = 'meta';
+          const h2 = document.createElement('h2');
+          h2.className = 'club-title';
+          h2.textContent = club.name;
+          headerRow.appendChild(h2);
+
           const joinCodeChip = document.createElement('span');
           joinCodeChip.className = 'chip';
           joinCodeChip.textContent = `Join code: ${club.joinCode}`;
-          joinCodeP.appendChild(joinCodeChip);
-          card.appendChild(joinCodeP);
+          headerRow.appendChild(joinCodeChip);
+
+          card.appendChild(headerRow);
 
           if (club.description) {
             const descP = document.createElement('p');
@@ -167,6 +170,10 @@
             descP.textContent = club.description;
             card.appendChild(descP);
           }
+
+          const divider = document.createElement('div');
+          divider.className = 'section-divider';
+          card.appendChild(divider);
 
           const orgHeader = document.createElement('h3');
           orgHeader.textContent = 'Organizers';
@@ -223,10 +230,11 @@
           const group = document.createElement('div');
           group.className = 'form-group';
           const label = document.createElement('label');
-          label.textContent = 'E-mail';
+          label.textContent = 'Add organizer';
           const input = document.createElement('input');
           input.type = 'email';
           input.required = true;
+          input.placeholder = 'name@example.com';
           group.appendChild(label);
           group.appendChild(input);
           group.appendChild(alertError);

@@ -88,6 +88,10 @@
       min-height: calc(1.5em * 3);
       margin-bottom: var(--spacing-sm);
     }
+    .club-view,
+    .club-edit-form {
+      align-self: stretch;
+    }
   </style>
 </head>
 <body class="app">
@@ -177,6 +181,7 @@
           card.className = 'event-card';
 
           const viewContainer = document.createElement('div');
+          viewContainer.className = 'club-view';
           const headerRow = document.createElement('div');
           headerRow.className = 'club-header-row';
 
@@ -204,7 +209,7 @@
           viewContainer.appendChild(descP);
 
           const editForm = document.createElement('form');
-          editForm.className = 'edit-club-form';
+          editForm.className = 'edit-club-form club-edit-form';
           editForm.style.display = 'none';
 
           const editError = document.createElement('div');

@@ -45,13 +45,22 @@
       margin-bottom: 0.5rem;
       font-weight: 500;
     }
-    .form-group input {
-      width: 100%;
-      padding: 0.5rem;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
-      background: var(--color-input-bg);
-      color: var(--color-text);
+    .btn-danger-secondary {
+      background: transparent;
+      border: 1px solid var(--color-danger-text);
+      color: var(--color-danger-text);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--spacing-sm) var(--spacing-md);
+      border-radius: 8px;
+      font-size: var(--font-size-sm);
+      cursor: pointer;
+      transition: background var(--transition);
+    }
+    .btn-danger-secondary:hover:not(:disabled) {
+      background: var(--color-danger-bg);
     }
     .organizer-item {
       display: flex;
@@ -81,7 +90,7 @@
   <main>
     <div id="errorContainer"></div>
 
-    <section style="margin-bottom: var(--spacing-lg);">
+    <section style="margin-bottom: var(--spacing-lg);" id="newClubSection">
       <h2>New club</h2>
       <form id="createClubForm">
         <div class="form-group">
@@ -131,6 +140,8 @@
         if (res.status === 403) {
           container.className = 'state-message';
           container.textContent = 'Only an administrator can see this page.';
+          const newClubSection = document.getElementById('newClubSection');
+          if (newClubSection) newClubSection.style.display = 'none';
           return;
         }
         if (!res.ok) {
@@ -159,6 +170,7 @@
 
           const orgHeader = document.createElement('h3');
           orgHeader.textContent = 'Organizers';
+          orgHeader.style.color = 'var(--color-text)';
           card.appendChild(orgHeader);
 
           const orgList = document.createElement('div');
@@ -176,7 +188,7 @@
 
               const removeBtn = document.createElement('button');
               removeBtn.textContent = 'Remove';
-              removeBtn.className = 'btn';
+              removeBtn.className = 'btn-danger-secondary';
               removeBtn.addEventListener('click', async () => {
                 try {
                   const delRes = await fetch(`/api/admin/clubs/${club.id}/organizers/${org.id}`, {
@@ -245,6 +257,7 @@
                 alertError.textContent = resData.message || 'Failed to add organizer.';
                 return;
               }
+              alertError.textContent = '';
               loadClubs();
             } catch (err) {
               alertError.textContent = 'Failed to add organizer.';
@@ -286,6 +299,7 @@
           return;
         }
         clubNameInput.value = '';
+        createClubError.textContent = '';
         loadClubs();
       } catch (err) {
         createClubError.textContent = 'Failed to create club.';

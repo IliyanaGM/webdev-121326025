@@ -40,6 +40,7 @@
     <div style="display: flex; align-items: center; gap: 1rem;">
       <h1>Upcoming Events</h1>
       <a href="/events/new" class="btn" id="newEventLink" style="display: none;">New event</a>
+      <a href="/admin" class="btn" id="adminLink" style="display: none;">Admin</a>
     </div>
     <div>
       <span class="user-info" id="userName">Loading user...</span>
@@ -61,6 +62,10 @@
         if (res.ok) {
           const data = await res.json();
           document.getElementById('userName').textContent = data.user.name || data.user.email;
+          if (data.user.role === 'admin') {
+            const adminLink = document.getElementById('adminLink');
+            if (adminLink) adminLink.style.display = 'inline-block';
+          }
         } else {
           document.getElementById('userName').textContent = '';
         }

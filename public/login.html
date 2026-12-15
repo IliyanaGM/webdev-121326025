@@ -132,6 +132,15 @@
             }
           } catch (_) {}
           errorDiv.textContent = errorMsg;
+        } else if (response.status === 429) {
+          let errorMsg = 'Too many sign-in attempts, please try again in 15 minutes.';
+          try {
+            const data = await response.json();
+            if (data && data.message) {
+              errorMsg = data.message;
+            }
+          } catch (_) {}
+          errorDiv.textContent = errorMsg;
         } else {
           errorDiv.textContent = 'Could not sign in right now, please try again';
         }

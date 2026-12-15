@@ -1,5 +1,6 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import { rateLimit } from 'express-rate-limit';
 import { authenticateUser, getUserById, registerUser, signInWithGoogle } from '../services/authService.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { InvalidEmail, WeakPassword, EmailAlreadyExists, UnverifiedEmailTaken } from '../services/errors.js';
@@ -15,7 +16,16 @@ function startSession(req, user, callback) {
 export function createAuthRoutes(googleClient) {
   const router = express.Router();
 
-  router.post('/login', async (req, res) => {
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res) => res.status(429).json({ error: 'TooManyAttempts', message: 'Too many sign-in attempts, please try again in 15 minutes.' })
+  });
+
+  router.post('/login', loginLimiter, async (req, res) => {
     try {
       const { email, password } = req.body;
       const user = await authenticateUser(email, password);

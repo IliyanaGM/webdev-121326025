@@ -130,3 +130,23 @@ test('responses do not reveal the server technology', async () => {
     await server.close();
   }
 });
+
+test('R9: responses carry security headers against framing and MIME sniffing', async () => {
+  const app = createApp();
+  const server = await startTestServer(app);
+  try {
+    const resHealth = await fetch(`${server.baseUrl}/health`, {
+      signal: AbortSignal.timeout(5000)
+    });
+    assert.strictEqual(resHealth.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.strictEqual(resHealth.headers.get('x-content-type-options'), 'nosniff');
+
+    const resLogin = await fetch(`${server.baseUrl}/login`, {
+      signal: AbortSignal.timeout(5000)
+    });
+    assert.strictEqual(resLogin.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.strictEqual(resLogin.headers.get('x-content-type-options'), 'nosniff');
+  } finally {
+    await server.close();
+  }
+});

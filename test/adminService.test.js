@@ -415,3 +415,36 @@ test("AC-50: updateClub rethrows non-23505 database errors", async () => {
     mock.restoreAll();
   }
 });
+
+test("AC-50: updateClub without a description keeps the current one", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One', description: 'Original Desc' });
+  const updated = await updateClub(admin.id, club.id, { name: 'New Name' });
+  assert.strictEqual(updated.name, 'New Name');
+  assert.strictEqual(updated.description, 'Original Desc');
+});
+
+test("AC-50: updateClub with a name that is not a string throws InvalidClubInput", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One' });
+  await rejectsWith(async () => {
+    await updateClub(admin.id, club.id, { name: 123, description: 'Desc' });
+  }, 'InvalidClubInput');
+  await rejectsWith(async () => {
+    await updateClub(admin.id, club.id, { name: null, description: 'Desc' });
+  }, 'InvalidClubInput');
+});
+
+test("AC-50: updateClub with a description that is not a string throws InvalidClubInput", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One' });
+  await rejectsWith(async () => {
+    await updateClub(admin.id, club.id, { name: 'New Name', description: 123 });
+  }, 'InvalidClubInput');
+  await rejectsWith(async () => {
+    await updateClub(admin.id, club.id, { name: 'New Name', description: {} });
+  }, 'InvalidClubInput');
+});

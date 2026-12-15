@@ -5,6 +5,7 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import {
   listClubs,
   createClub,
+  updateClub,
   addOrganizer,
   removeOrganizer
 } from '../services/adminService.js';
@@ -56,6 +57,15 @@ router.post('/api/admin/clubs', requireAuth, async (req, res, next) => {
   try {
     const club = await createClub(req.session.userId, req.body);
     res.status(201).json(club);
+  } catch (err) {
+    handleError(res, err, next);
+  }
+});
+
+router.patch('/api/admin/clubs/:id', requireAuth, async (req, res, next) => {
+  try {
+    const club = await updateClub(req.session.userId, req.params.id, req.body);
+    res.json(club);
   } catch (err) {
     handleError(res, err, next);
   }

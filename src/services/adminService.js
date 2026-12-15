@@ -2,6 +2,7 @@ import { findUserById, findUserByEmail } from '../data/userRepository.js';
 import {
   findClubById,
   insertClub,
+  updateClub as updateClubRepo,
   findAllClubsWithOrganizers,
   insertClubOrganizer,
   deleteClubOrganizer
@@ -56,6 +57,39 @@ export async function createClub(adminId, data) {
   }
   try {
     return await insertClub(name, description);
+  } catch (err) {
+    if (err.code === '23505') {
+      throw new ClubNameTaken();
+    }
+    throw err;
+  }
+}
+
+export async function updateClub(adminId, clubId, data) {
+  await verifyAdmin(adminId);
+  const cId = checkClubId(clubId);
+  const club = await findClubById(cId);
+  if (!club) {
+    throw new ClubNotFound();
+  }
+  if (typeof data.name !== 'string' || !data.name.trim()) {
+    throw new InvalidClubInput();
+  }
+  const name = data.name.trim();
+
+  let description = club.description;
+  if (data.description !== undefined) {
+    if (typeof data.description !== 'string') {
+      throw new InvalidClubInput('A description must be text');
+    }
+    description = data.description.trim();
+    if (description.length > 500) {
+      throw new InvalidClubInput('A description can have at most 500 characters');
+    }
+  }
+
+  try {
+    return await updateClubRepo(cId, name, description);
   } catch (err) {
     if (err.code === '23505') {
       throw new ClubNameTaken();

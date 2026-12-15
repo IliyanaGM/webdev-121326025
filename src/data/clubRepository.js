@@ -23,7 +23,7 @@ export async function findClubsOrganizedBy(userId, client = pool) {
 
 export async function findClubById(id, client = pool) {
   const query = `
-    SELECT id, name FROM clubs WHERE id = $1;
+    SELECT id, name, description FROM clubs WHERE id = $1;
   `;
   const result = await client.query(query, [id]);
   return result.rows[0] || null;
@@ -43,6 +43,17 @@ export async function insertClub(name, description, client = pool) {
   `;
   const result = await client.query(query, [name, description]);
   return result.rows[0];
+}
+
+export async function updateClub(id, name, description, client = pool) {
+  const query = `
+    UPDATE clubs
+    SET name = $1, description = $2
+    WHERE id = $3
+    RETURNING id, name, description, join_code AS "joinCode";
+  `;
+  const result = await client.query(query, [name, description, id]);
+  return result.rows[0] || null;
 }
 
 export async function findAllClubsWithOrganizers(client = pool) {

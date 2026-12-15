@@ -61,6 +61,33 @@
       font-size: var(--font-size-sm);
       margin-top: 0.25rem;
     }
+    .form-actions {
+      display: flex;
+      gap: var(--spacing-sm);
+    }
+    .edit-btn {
+      margin-top: 0;
+    }
+    .club-join-chip {
+      display: inline-block;
+      margin-bottom: var(--spacing-sm);
+    }
+    .club-edit-input,
+    .club-edit-textarea {
+      width: 100%;
+    }
+    .club-edit-textarea {
+      resize: vertical;
+    }
+    .club-description {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.5;
+      min-height: calc(1.5em * 3);
+      margin-bottom: var(--spacing-sm);
+    }
   </style>
 </head>
 <body class="app">
@@ -149,6 +176,7 @@
           const card = document.createElement('div');
           card.className = 'event-card';
 
+          const viewContainer = document.createElement('div');
           const headerRow = document.createElement('div');
           headerRow.className = 'club-header-row';
 
@@ -157,19 +185,129 @@
           h2.textContent = club.name;
           headerRow.appendChild(h2);
 
+          const editBtn = document.createElement('button');
+          editBtn.textContent = 'Edit';
+          editBtn.className = 'btn-secondary edit-btn';
+          headerRow.appendChild(editBtn);
+
+          viewContainer.appendChild(headerRow);
+
           const joinCodeChip = document.createElement('span');
-          joinCodeChip.className = 'chip';
+          joinCodeChip.className = 'chip club-join-chip';
           joinCodeChip.textContent = `Join code: ${club.joinCode}`;
-          headerRow.appendChild(joinCodeChip);
+          viewContainer.appendChild(joinCodeChip);
 
-          card.appendChild(headerRow);
+          const descP = document.createElement('p');
+          descP.className = 'meta club-description';
+          descP.textContent = club.description || '';
+          descP.title = club.description || '';
+          viewContainer.appendChild(descP);
 
-          if (club.description) {
-            const descP = document.createElement('p');
-            descP.className = 'meta';
-            descP.textContent = club.description;
-            card.appendChild(descP);
-          }
+          const editForm = document.createElement('form');
+          editForm.className = 'edit-club-form';
+          editForm.style.display = 'none';
+
+          const editError = document.createElement('div');
+          editError.setAttribute('role', 'alert');
+          const errorId = `edit-error-${club.id}`;
+          editError.id = errorId;
+
+          const nameGroup = document.createElement('div');
+          nameGroup.className = 'form-group';
+          const nameLabel = document.createElement('label');
+          const nameInputId = `edit-name-${club.id}`;
+          nameLabel.setAttribute('for', nameInputId);
+          nameLabel.textContent = 'Club name';
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.id = nameInputId;
+          nameInput.className = 'club-edit-input';
+          nameInput.value = club.name;
+          nameInput.required = true;
+          nameInput.setAttribute('aria-describedby', errorId);
+          nameGroup.appendChild(nameLabel);
+          nameGroup.appendChild(nameInput);
+
+          const descGroup = document.createElement('div');
+          descGroup.className = 'form-group';
+          const descLabel = document.createElement('label');
+          const descInputId = `edit-desc-${club.id}`;
+          descLabel.setAttribute('for', descInputId);
+          descLabel.innerHTML = 'Description <span class="optional">Optional</span>';
+          const descTextarea = document.createElement('textarea');
+          descTextarea.id = descInputId;
+          descTextarea.rows = 4;
+          descTextarea.className = 'club-edit-textarea';
+          descTextarea.maxLength = 500;
+          descTextarea.value = club.description || '';
+          descTextarea.setAttribute('aria-describedby', errorId);
+          descGroup.appendChild(descLabel);
+          descGroup.appendChild(descTextarea);
+          descGroup.appendChild(editError);
+
+          const btnRow = document.createElement('div');
+          btnRow.className = 'form-actions';
+
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'submit';
+          saveBtn.textContent = 'Save';
+          saveBtn.className = 'btn';
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.textContent = 'Cancel';
+          cancelBtn.className = 'btn-secondary';
+          cancelBtn.addEventListener('click', () => {
+            editError.textContent = '';
+            nameInput.value = club.name;
+            descTextarea.value = club.description || '';
+            editForm.style.display = 'none';
+            viewContainer.style.display = 'block';
+            editBtn.focus();
+          });
+
+          btnRow.appendChild(saveBtn);
+          btnRow.appendChild(cancelBtn);
+
+          editForm.appendChild(nameGroup);
+          editForm.appendChild(descGroup);
+          editForm.appendChild(btnRow);
+
+          editBtn.addEventListener('click', () => {
+            viewContainer.style.display = 'none';
+            editForm.style.display = 'block';
+            nameInput.focus();
+          });
+
+          editForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            editError.textContent = '';
+            saveBtn.disabled = true;
+            try {
+              const patchRes = await fetch(`/api/admin/clubs/${club.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: nameInput.value, description: descTextarea.value })
+              });
+              if (patchRes.status === 401) {
+                window.location.href = '/login';
+                return;
+              }
+              const patchData = await patchRes.json().catch(() => ({}));
+              if (!patchRes.ok) {
+                editError.textContent = patchData.message || 'Failed to update club.';
+                saveBtn.disabled = false;
+                return;
+              }
+              loadClubs();
+            } catch (err) {
+              editError.textContent = 'Failed to update club.';
+              saveBtn.disabled = false;
+            }
+          });
+
+          card.appendChild(viewContainer);
+          card.appendChild(editForm);
 
           const divider = document.createElement('div');
           divider.className = 'section-divider';

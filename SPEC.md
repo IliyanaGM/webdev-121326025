@@ -185,7 +185,7 @@ Where the code does not match the layers
 | AC-40 | test/adminService.test.js "AC-40: unknown e-mail -> UserNotFound, same person twice -> AlreadyOrganizer, club id 999999 and 'abc' -> ClubNotFound; club_organizers count unchanged" and "AC-40: addOrganizer without an e-mail is refused"; test/api.test.js "AC-40: unknown e-mail, second add and unknown club are refused" |
 | AC-41 | test/adminService.test.js "AC-41: removeOrganizer -> row gone, not listed, and createEvent by that user now throws NotClubOrganizer; removing someone who is not an organizer -> OrganizerNotFound"; test/api.test.js "AC-41: admin removes an organizer" |
 | AC-42 | test/adminService.test.js "AC-42: a member and an organizer calling each of the four functions -> NotAdmin; nothing changes"; test/api.test.js "AC-42: member gets 403 and visitor 401 on all admin routes" and "AC-42: /api/auth/me tells the page the user is an admin" |
-| AC-43 | to do |
+| AC-43 | test/filter.test.js (5 tests "AC-43: filterEvents …"); checked in the browser as a member (filter, empty text, mode kept after Sign up / Cancel) |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -233,3 +233,6 @@ Where the code does not match the layers
 ### Slice 6
 - Passed: AC-37 to AC-42, with service tests in test/adminService.test.js and API tests in test/api.test.js.
 - Clubs have a name only (the topic form also listed a description — planned next); the admin is chosen with ADMIN_EMAIL at start (no screen to make someone admin); /api/auth/me already returned role, so no code change was needed there.
+
+### Slice 7
+- Passed: AC-43. The filter runs in the browser on the list already loaded (no new API); the rule is a small pure function filterEvents, tested on its own.

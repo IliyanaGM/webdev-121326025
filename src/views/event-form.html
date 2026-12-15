@@ -44,6 +44,11 @@
       align-items: center;
       margin-top: 1.5rem;
     }
+    .model-suggestion-note {
+      color: var(--color-muted);
+      font-size: var(--font-size-sm);
+      margin-top: 0.5rem;
+    }
   </style>
 </head>
 <body class="app narrow">
@@ -261,6 +266,40 @@
       descTextarea.id = 'descInput';
       if (config.description) descTextarea.value = config.description;
       descGroup.appendChild(descTextarea);
+
+      const modelSuggestionNote = document.createElement('div');
+      modelSuggestionNote.id = 'modelSuggestionNote';
+      modelSuggestionNote.setAttribute('aria-live', 'polite');
+      modelSuggestionNote.className = 'model-suggestion-note';
+      descGroup.appendChild(modelSuggestionNote);
+
+      function showModelNote(text) {
+        modelSuggestionNote.textContent = text;
+        const currentDescribedBy = descTextarea.getAttribute('aria-describedby');
+        if (currentDescribedBy) {
+          const ids = currentDescribedBy.split(/\s+/).filter(Boolean);
+          if (!ids.includes('modelSuggestionNote')) {
+            ids.push('modelSuggestionNote');
+            descTextarea.setAttribute('aria-describedby', ids.join(' '));
+          }
+        } else {
+          descTextarea.setAttribute('aria-describedby', 'modelSuggestionNote');
+        }
+      }
+
+      function clearModelNote() {
+        modelSuggestionNote.textContent = '';
+        const currentDescribedBy = descTextarea.getAttribute('aria-describedby');
+        if (currentDescribedBy) {
+          const ids = currentDescribedBy.split(/\s+/).filter(Boolean).filter(id => id !== 'modelSuggestionNote');
+          if (ids.length > 0) {
+            descTextarea.setAttribute('aria-describedby', ids.join(' '));
+          } else {
+            descTextarea.removeAttribute('aria-describedby');
+          }
+        }
+      }
+
       form.appendChild(descGroup);
 
       const notesGroup = document.createElement('div');
@@ -299,6 +338,7 @@
       suggestBtn.addEventListener('click', async () => {
         suggestNote.textContent = '';
         suggestNote.style.color = 'var(--color-muted)';
+        clearModelNote();
 
         let clubId = config.mode === 'new' && config.clubs.length === 1 ? config.clubs[0].id : (config.mode === 'edit' ? config.clubId : (clubSelect ? clubSelect.value : null));
 
@@ -334,6 +374,7 @@
             const errData = await res.json().catch(() => ({}));
             suggestNote.textContent = errData.message || 'Could not suggest description';
             suggestNote.style.color = 'var(--color-danger-text)';
+            clearModelNote();
             suggestBtn.disabled = false;
             suggestBtn.textContent = originalText;
             return;
@@ -343,13 +384,16 @@
           if (data.suggestion) {
             descTextarea.value = data.suggestion;
             suggestNote.textContent = '';
+            showModelNote('Suggested by the model - please check and edit it before saving.');
           } else {
             suggestNote.textContent = data.message || 'No suggestion right now, please write the description yourself';
             suggestNote.style.color = 'var(--color-muted)';
+            clearModelNote();
           }
         } catch (err) {
           suggestNote.textContent = 'No suggestion right now, please write the description yourself';
           suggestNote.style.color = 'var(--color-muted)';
+          clearModelNote();
         } finally {
           suggestBtn.disabled = false;
           suggestBtn.textContent = originalText;

@@ -399,8 +399,6 @@
           // Add organizer form
           const addOrgForm = document.createElement('form');
           addOrgForm.className = 'organizer-form';
-          const alertError = document.createElement('div');
-          alertError.setAttribute('role', 'alert');
 
           const group = document.createElement('div');
           group.className = 'form-group';
@@ -412,15 +410,18 @@
           input.placeholder = 'name@example.com';
           group.appendChild(label);
           group.appendChild(input);
-          group.appendChild(alertError);
 
           const addBtn = document.createElement('button');
           addBtn.type = 'submit';
           addBtn.textContent = 'Add';
           addBtn.className = 'btn';
 
+          const alertError = document.createElement('div');
+          alertError.setAttribute('role', 'alert');
+
           addOrgForm.appendChild(group);
           addOrgForm.appendChild(addBtn);
+          addOrgForm.appendChild(alertError);
 
           addOrgForm.addEventListener('submit', async (e) => {
             e.preventDefault();

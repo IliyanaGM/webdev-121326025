@@ -429,8 +429,19 @@ header nav a[aria-current="page"] {
 .organizer-form {
   display: flex;
   flex-direction: column;
+  flex-wrap: wrap;
+  align-self: stretch;
   gap: var(--spacing-sm);
   margin-top: var(--spacing-md);
+}
+
+.organizer-form > [role="alert"]:empty {
+  margin-top: 0;
+}
+
+.organizer-form input {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 @media (min-width: 768px) {
@@ -441,6 +452,18 @@ header nav a[aria-current="page"] {
   .organizer-form .form-group {
     flex: 1;
     margin-bottom: 0;
+  }
+  .organizer-form > [role="alert"] {
+    flex-basis: 100%;
+  }
+  .organizer-form input {
+    margin-bottom: 0;
+    display: block;
+    min-height: 44px;
+  }
+  .organizer-form button {
+    min-height: 44px;
+    box-sizing: border-box;
   }
 }
 

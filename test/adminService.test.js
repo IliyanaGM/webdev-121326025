@@ -254,3 +254,33 @@ test("addOrganizer rethrows database errors other than 23505", async () => {
     mock.restoreAll();
   }
 });
+
+test("AC-44: createClub(admin.id, { name: 'Chess Club', description: '  Weekly games  ' }) returns description 'Weekly games'; listClubs shows it", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Chess Club', description: '  Weekly games  ' });
+  assert.strictEqual(club.description, 'Weekly games');
+
+  const clubs = await listClubs(admin.id);
+  assert.strictEqual(clubs[0].description, 'Weekly games');
+});
+
+test("AC-44: createClub without description -> description ''", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Chess Club' });
+  assert.strictEqual(club.description, '');
+});
+
+test("AC-44: description of 501 characters -> InvalidClubInput, clubs count unchanged", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const countBefore = await countClubs();
+
+  await rejectsWith(async () => {
+    await serviceCreateClub(admin.id, { name: 'Chess Club', description: 'a'.repeat(501) });
+  }, 'InvalidClubInput');
+
+  const countAfter = await countClubs();
+  assert.strictEqual(countAfter, countBefore);
+});

@@ -1418,3 +1418,23 @@ test("AC-42: /api/auth/me tells the page the user is an admin", async () => {
     await close();
   }
 });
+
+test("AC-44: admin creates a club with a description", async () => {
+  const { cookie } = await adminSetup();
+
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Chess Club', description: 'Weekly games' })
+  });
+  assert.strictEqual(resCreate.status, 201);
+  const createdClub = await resCreate.json();
+  assert.strictEqual(createdClub.description, 'Weekly games');
+
+  const resList = await fetch(`${baseUrl}/api/admin/clubs`, {
+    headers: { 'Cookie': cookie }
+  });
+  assert.strictEqual(resList.status, 200);
+  const listData = await resList.json();
+  assert.strictEqual(listData.clubs[0].description, 'Weekly games');
+});

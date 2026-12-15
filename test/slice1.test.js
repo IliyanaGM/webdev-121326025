@@ -84,8 +84,8 @@ test('AC-16: sign in, POST /api/auth/logout, then GET /events with the same cook
 
 test('AC-17: calling runSeeds() twice leaves one row in clubs named Coding Club and 4 rows in events', async () => {
   await resetDatabase();
-  await runSeeds();
-  await runSeeds();
+  await runSeeds({ demoUsers: false });
+  await runSeeds({ demoUsers: false });
 
   const clubsRes = await pool.query('SELECT * FROM clubs');
   assert.strictEqual(clubsRes.rows.length, 1);

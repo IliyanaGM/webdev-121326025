@@ -149,6 +149,9 @@ Where the code does not match the layers
 - [AC-47] A signed-in user who enters a join code on /events becomes a member of that club: POST /api/clubs/join with { code } answers 201 with the club; the code is trimmed and not case-sensitive; an unknown code gets 404 InvalidJoinCode, joining the same club twice gets 409 AlreadyMember, a visitor gets 401; nothing changes when refused.
 - [AC-48] Only members of the event's club can sign up: anyone else gets 403 NotClubMember and no sign-up row; an organizer of a club counts as its member (the AC-36 rule still applies to their own club). On /events an event of a club I am not in shows "Join the club to sign up" instead of the Sign up button. Each card on /events shows the club name.
 
+### Slice 11: realistic demo data
+- [AC-49] In development the seed creates three clubs with descriptions, one demo user per role and seven future events, idempotently; the production seed is unchanged.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -201,6 +204,7 @@ Where the code does not match the layers
 | AC-46 | test/adminService.test.js "AC-46: new clubs get different 8-character join codes…"; test/organizerService.test.js "AC-46: getEvent gives joinCode to an organizer… and not to a member"; checked in the browser on /admin and on an event page as an organizer |
 | AC-47 | test/membershipService.test.js (5 tests "AC-47: …"); test/api.test.js "AC-47: POST /api/clubs/join …"; checked in the browser (wrong code, join, join again) |
 | AC-48 | test/eventService.test.js (3 tests "AC-48: …"); test/api.test.js "AC-48: sign-up by a non-member answers 403 NotClubMember"; checked in the browser as a non-member before and after joining |
+| AC-49 | test/seed.test.js "AC-49: production seed (demoUsers: false) has 1 club, 4 events, and no demo users", "AC-49: development seed creates 3 clubs with descriptions, 3 demo users (admin, organizer, member), and 7 future events", and "AC-49: running development seed twice is idempotent" |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

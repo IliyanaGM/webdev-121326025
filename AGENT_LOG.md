@@ -285,3 +285,114 @@ Changed during review: rights are checked before the input (create: clubId forma
 - Checkpoints: Read the file before allowing it; AC-1 inserts events out of date order and checks that they come back sorted. All six passed at once, because the code already existed; 85 of 85; commit 6f90038. Bite check: with `ON CONFLICT (name) DO NOTHING` removed from the seed, only AC-17 failed (duplicate key clubs_name_key); then git restore. node checks/ex3.mjs: 18 of 18.
 - Went wrong: Nothing in this session.
 - Changed by hand: The bite check and the restore.
+## 2026-12-04 · Exercise 4: required settings and .env.example
+- Goal: The server refuses to start without DATABASE_URL and SESSION_SECRET; Google is optional; .env.example says where every value comes from.
+- Delegated: src/checkEnv.js, the Google "not available" path, .env.example (gemini-3.5-flash-lite).
+- Checkpoints: Tests first; 87 of 87; ex2 32 of 32; staged files checked (no .env).
+- Went wrong: The agent wanted Google and PUBLIC_BASE_URL to be required; it first put the check after the migrations (too late: imports run first and express-session already warned); a new test hung instead of failing, because an async error in an Express 4 route leaves the request without an answer; it went on to the code without waiting after the red run; the first .env.example did not say where values come from.
+- Changed by hand: Refused the required Google settings; moved the check into its own file imported first; added AbortSignal.timeout(5000) to the test; asked for the sources in .env.example.
+
+## 2026-12-04 · Exercise 4: secret search
+- Goal: Make sure no real secret is in the repository or its history.
+- Delegated: A search over tracked files and the whole git history.
+- Checkpoints: My own grep over the same files.
+- Went wrong: The agent reported "only template placeholders" and missed the seed password Password123! and the CI dummy secret (both harmless, but the report was not complete).
+- Changed by hand: Nothing in code; the demo password later moved to the development seed only (AC-49).
+
+## 2026-12-04 · Exercise 4: /health, 404, error handler
+- Goal: /health asks the database (503 when it is down), unknown paths answer JSON 404, errors answer 500 without a stack trace.
+- Delegated: test/healthAndErrors.test.js, then the code (two sessions).
+- Checkpoints: 5 tests red, then 92 of 92.
+- Went wrong: An old /health from the template answered ok without asking the database; the agent's first 200 test used a fake ping; its first error handler sent err.message to the user for 4xx; its first /google change turned a session-save error into a JSON 500 page.
+- Changed by hand: Real ping in the 200 test, closePool in the file, a fixed sentence for 4xx, the redirect kept for the session error.
+
+## 2026-12-05 · Exercise 4: request log, Dockerfile, graceful shutdown, secure cookie
+- Goal: A container that runs as in production; no request bodies in the log; clean stop on SIGTERM; Secure cookie behind Render.
+- Delegated: The 4xx log fix, Dockerfile and .dockerignore; then tests and code for shutdown and the cookie (two sessions).
+- Checkpoints: docker build and run with -e variables (no .env), /health and login with curl; Ctrl+C printed "Received SIGINT…"; tests red then 95 of 95.
+- Went wrong: The error handler logged the whole body-parser error with the raw body (a password could reach the log); the agent first kept err.message. Its Dockerfile lacked NODE_ENV and USER node. The first build ran before .dockerignore existed (4.24 MB context). It wanted to test the cookie by setting NODE_ENV=production in a test, which would have used the real database; its shutdown test counted start-up time inside the 10 s.
+- Changed by hand: Log only "Request error <status> <type>"; asked for NODE_ENV/USER; rebuilt (3.62 kB); a secureCookies option instead of NODE_ENV; a negative cookie test; separate start-up and shutdown limits.
+
+## 2026-12-13 · Exercise 4: production seed and the database connect timeout
+- Goal: No accounts with known passwords in production, ORGANIZER_EMAIL, events 30/45/60 days ahead.
+- Delegated: test/seed.test.js, seed.js, db.js.
+- Checkpoints: Seed tests red, then 99 of 99, run by me.
+- Went wrong: The agent's test stored a capitalised e-mail (the app stores lower case). Red runs were chaotic: I ran npm test at the same time as the agent (two runs share one test database), then whole files failed with ETIMEDOUT; the agent blamed a local PostgreSQL and wanted pg_isready. The real cause was Node 22 giving IPv6/IPv4 only 250 ms each when connecting to Neon.
+- Changed by hand: Fixed the test e-mail; net.setDefaultAutoSelectFamilyAttemptTimeout(2000) in db.js; told the agent not to run tests. Lesson: never run tests twice at once.
+
+## 2026-12-13 · Exercise 4: deploy to Render
+- Goal: Live site on Render with its own database.
+- Delegated: Nothing (dashboard work by me).
+- Checkpoints: clubevents_prod created in Neon; Render Docker service; curl /health 200; log showed migrations 001–006, no demo users, 4 events; Google redirect URI and keys added; Google sign-in worked live.
+- Went wrong: The response carried x-powered-by: Express (fixed later the same day).
+- Changed by hand: All of it.
+
+## 2026-12-13 · Exercise 4: coverage gates and CI blocking a deploy
+- Goal: 100% coverage on the services, 80% on src, enforced in CI; Render deploys only after CI passes.
+- Delegated: ci.yml, the coverage script, tests for the uncovered lines (four sessions).
+- Checkpoints: CI #45 coverage red at 85.76% (the gate works); services 100/100/100 after the tests; a test.skip on the only test of a line made CI #50 red; a broken assertion (8bceca3) made CI #52 red and Render kept the previous version; revert → CI #53 green → deploy.
+- Went wrong: CI had been red since 5 December without anyone noticing, because Render deployed on every push. The agent's first coverage script lacked NODE_ENV=test and --test-concurrency=1 (it would have truncated the real database). Its reachability analysis quoted wrong lines and proposed deleting getUserById, which /api/auth/me uses. The first test.skip stayed green, because other tests covered the same line (coverage is not checking).
+- Changed by hand: The script flags; grep to prove getUserById is used; picked a test that is the only one reaching its line for the skip demo; Render Auto-Deploy set to "After CI Checks Pass".
+
+## 2026-12-13 · Exercise 4: hide x-powered-by
+- Goal: Responses do not name the server technology.
+- Delegated: A red test, then app.disable('x-powered-by').
+- Checkpoints: Red ('Express'), then green; live curl -sI shows no x-powered-by.
+- Went wrong: The agent's plan text said "verify header is present" while the code checked it was absent (wording only).
+- Changed by hand: Nothing.
+
+## 2026-12-14 · Exercise 4: dates, organizer label and design tokens
+- Goal: Dates without seconds; no Sign up on events I organize; one set of colours and sizes for all pages.
+- Delegated: format.js (tests first), isOrganizer in GET /api/events (tests first), tokens.css and base.css, then all five pages (about ten sessions).
+- Checkpoints: Red before green each time; grep for hex colours and non-ASCII characters after every page; browser checks in light mode, at 380 px and with Tab.
+- Went wrong: The agent's date test used includes(':00:00') and the machine's time zone; it planned one query per event for isOrganizer (N+1); it claimed "You organize this event" already existed on the event page (it did not, and I copied the claim into a prompt unchecked). Its first colours were below 4.5:1 (#007bff, #6c757d on #f8f9fa), it switched the focus outline off and removed link underlines. It missed seven hex colours inside the page JavaScript. Its chat text twice ended in stray Hebrew/Arabic characters (the files were clean). Free-tier limits (250k input tokens per minute, "Incomplete JSON segment") stopped several sessions.
+- Changed by hand: Exact date text with timeZone 'UTC'; one EXISTS in SQL; my own contrast values (#0056b3, #5c636a, #842029) and a 3px :focus-visible outline; grep for the hex colours; new sessions per step.
+
+## 2026-12-14 · Exercise 4: modern look and dark mode
+- Goal: A calmer, more modern design and a light/dark switch that remembers the choice.
+- Delegated: The refresh in three steps, the theme toggle (tests first for currentTheme/nextTheme), dark tokens.
+- Checkpoints: theme.test.js red (module missing) then 6 of 6; browser in both themes; choice kept after reload.
+- Went wrong: One session produced nothing (repeated "Incomplete JSON segment"); another ran git status and printed files instead of diffs. The agent deleted .state-message (needed for loading and empty states) and rewrote the sign-ups code with fields the API does not return — both rejected. Its theme test names had quotes inside quotes (syntax error). A chip class order bug: .chip after .chip-success overrode the green.
+- Changed by hand: Rejected the two diffs and had them redone; only 'chip-success' as class; double-quoted test names; dark header colour changed when it blended into the page.
+
+## 2026-12-14 · Exercise 4: administrator (AC-37 to AC-42)
+- Goal: An administrator creates clubs and adds or removes organizers by e-mail.
+- Delegated: SPEC, tests, adminService, routes, /admin page (two long sessions, then a polish session on 15 December).
+- Checkpoints: Red for the right reason each time (missing module; 'member' !== 'admin'; 404 for routes, and 'NotFound' !== 'UserNotFound' proved the error name matters); coverage gate caught the rethrow lines, tests added; 152 of 152 after the polish.
+- Went wrong: The first adminService accepted both a string and an object for createClub (a dead branch for the 100% gate); the next version dropped the admin helper and checked ids before the admin check (a non-admin would get 404 instead of 403). The agent wrote one test for six criteria, skipped the rethrow tests the first time and asked to run npm test several times. I allowed the first test version by accident and corrected it.
+- Changed by hand: grep for the real calls in the test; verifyAdmin first, then ids; six separate API tests; I deleted my own live admin account by mistake while the SQL editor was on the wrong database, and re-registered.
+
+## 2026-12-15 · Exercise 4: My sign-ups, club description, delete an event (AC-43 to AC-45)
+- Goal: The remaining items from my topic form.
+- Delegated: SPEC, tests, code and UI for each (three sessions).
+- Checkpoints: Red commits before each feature; npm test 157, 162, 167; browser checks; CI.
+- Went wrong: The agent skipped the SPEC/test step and went straight to filter.js; it rewrote events.html with WriteFile (+186 −123); it put a new SPEC heading at the top and its "fix" would have deleted the Slice 1 heading (I allowed the first by accident, then git restore). It split AC-45 over five lines, which made the CI spec job red and blocked the deploy.
+- Changed by hand: Rejected the early code; grep after the rewrite to prove nothing was lost; git restore SPEC.md and two exact edits; AC-45 back on one line (CI green).
+
+## 2026-12-15 · Exercise 4: club membership with a join code (AC-46 to AC-48)
+- Goal: Members join a club with its code; only members sign up; join codes stay private.
+- Delegated: On a branch "membership": migration 008, tests, services, routes, the join box, "My clubs" filter and club names on cards (three sessions).
+- Checkpoints: Only the new tests red; every old test fixed only by adding makeMember (checked diff by diff, no assert changed); coverage 100% after three more tests; browser checks with four accounts; fast-forward merge, CI #67 green.
+- Went wrong: The agent tried to import getEvent a second time; the first layout kept the side panel hidden forever and used !important twice because of an inline style.
+- Changed by hand: Rejected the duplicate import; asked for the organizer-of-another-club test; removed !important.
+
+## 2026-12-15 · Exercise 4: header, admin page and visual hierarchy
+- Goal: The same header on every page, calmer dark mode, a richer event page, clearer cards.
+- Delegated: nav.js, tokens for the dark header and panel, event.html, card hierarchy (three sessions).
+- Checkpoints: npm test 182 of 182 each time; my own contrast calculation (muted 4.85:1 and 5.71:1 in dark mode).
+- Went wrong: rgba() literals and links under 44 px; the admin and clubs logic copied into every page; a generic "Event Details" h1; lost 401 → /login on /admin; JavaScript setting display 'inline-block' over inline-flex; a secondary button with a faint border and invisible hover; max-width moved onto a shared class; one events.html edit left the old lines after the new block and broke the if/else.
+- Changed by hand: All rejected and redone; shared nav.js; checked that no test asserts the "Cancel" text.
+
+## 2026-12-15 · Exercise 4: development demo data and editing a club (AC-49, AC-50)
+- Goal: Realistic data in development only; the administrator edits a club's name and description.
+- Delegated: Seed changes and tests; adminService.updateClub, PATCH route and the edit form (two sessions).
+- Checkpoints: AC-49 red then 185 of 185; AC-50 red then 205 of 205; browser: edit, duplicate name, focus back to Edit.
+- Went wrong: The first seed plan used a global COUNT(*) guard (it would never insert in development) and changed AC-17's numbers; it changed the production event dates and used local time; the expected count was wrong. For AC-50 the rethrow test mocked every query (it would fail before reaching the UPDATE); the first updateClub wiped the description when none was sent; the first form had unlinked labels, no focus handling and inline styles. The three extra AC-50 tests went into the feat commit instead of a red commit.
+- Changed by hand: Per-event idempotency; setUTCHours; production seed untouched; mock only "UPDATE clubs"; keep the current description; labels linked by id. I note the missing red commit here honestly.
+
+## 2026-12-15 · Exercise 4: UI checklist — model label, layout shift, headings, tokens, 44 px
+- Goal: Make every item in docs/UI.md true and prove it.
+- Delegated: Five short sessions: the model note and the Add organizer row; reserving space (CLS); the 44 px header row; heading order, tokens and inline styles; 44 px buttons.
+- Checkpoints: Lighthouse on the live /events: 97/98 with CLS 0.111 at first, 100/100 with CLS 0.028 at the end; a PerformanceObserver and getBoundingClientRect in the Console to measure instead of guessing; grep shows no hand-typed sizes left; npm test 205 of 205 after each step; keyboard-only walkthrough on the live site.
+- Went wrong: The model's text had no label. The agent's first plan hid the aria-live note with display: none (not announced); copied the same aria-describedby code four times and removed an existing line; proposed align-items: center (it would centre the button on label + input); guessed line heights and said an empty DIV had height (it was 0 px, the 4 px came from a margin). For CLS it proposed min-heights that would not fix the culprit while its own analysis named the filter row; it then tried to run npm test before showing diffs. In the clean-up it forgot the font size when h3 became h2, replaced the JavaScript-toggled display: none with classes (nav.js clears style.display, so New event and Admin would never show again), fell into a specificity trap (.event-detail h2 beat .section-heading) and mapped 1.5rem to the 2rem token.
+- Changed by hand: Measured every layout problem in DevTools before asking for a fix; rejected each of the faults above with the reason; moved the error message out of the input group; kept the JavaScript-toggled inline styles.

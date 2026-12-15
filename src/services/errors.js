@@ -151,3 +151,24 @@ export class OrganizerNotFound extends Error {
     this.name = 'OrganizerNotFound';
   }
 }
+
+export class InvalidJoinCode extends Error {
+  constructor(message = 'No club has that join code') {
+    super(message);
+    this.name = 'InvalidJoinCode';
+  }
+}
+
+export class AlreadyMember extends Error {
+  constructor(message = 'You are already a member of this club') {
+    super(message);
+    this.name = 'AlreadyMember';
+  }
+}
+
+export class NotClubMember extends Error {
+  constructor(message = 'Join the club to sign up for its events') {
+    super(message);
+    this.name = 'NotClubMember';
+  }
+}

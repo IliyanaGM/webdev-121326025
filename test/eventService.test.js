@@ -27,6 +27,7 @@ test('AC-2: sign-up adds one row and increments count', async () => {
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user = await createUser('member@example.com', 'member');
+  await makeMember(user.id, club.id);
 
   const beforeEvents = await eventService.getUpcomingEvents(user.id);
   const beforeFree = beforeEvents.find(e => e.id === event.id).freePlaces;
@@ -49,6 +50,8 @@ test('AC-3: full event throws EventFull and adds no row', async () => {
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 1 });
   const user1 = await createUser('user1@example.com', 'member');
   const user2 = await createUser('user2@example.com', 'member');
+  await makeMember(user1.id, club.id);
+  await makeMember(user2.id, club.id);
 
   await eventService.signUpForEvent(user1.id, event.id);
 
@@ -68,6 +71,7 @@ test('AC-4 and AC-22: a second sign-up throws AlreadySignedUp and leaves one row
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user = await createUser('user@example.com', 'member');
+  await makeMember(user.id, club.id);
 
   await eventService.signUpForEvent(user.id, event.id);
 
@@ -87,6 +91,7 @@ test('AC-5: cancelling my own sign-up removes the row', async () => {
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user = await createUser('user@example.com', 'member');
+  await makeMember(user.id, club.id);
 
   const signUp = await eventService.signUpForEvent(user.id, event.id);
   await eventService.cancelSignUp(user.id, signUp.id);
@@ -101,6 +106,8 @@ test('AC-11: two signUpForEvent calls at the same time for the last place', asyn
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 1 });
   const user1 = await createUser('user1@example.com', 'member');
   const user2 = await createUser('user2@example.com', 'member');
+  await makeMember(user1.id, club.id);
+  await makeMember(user2.id, club.id);
 
   const results = await Promise.allSettled([
     eventService.signUpForEvent(user1.id, event.id),
@@ -142,6 +149,7 @@ test('AC-21: a past event throws EventInPast', async () => {
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: -1, capacity: 5 });
   const user = await createUser('user@example.com', 'member');
+  await makeMember(user.id, club.id);
 
   await assert.rejects(
     async () => {
@@ -160,6 +168,8 @@ test('AC-23: cancelling another user sign-up throws NotOwner and the row stays',
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user1 = await createUser('user1@example.com', 'member');
   const user2 = await createUser('user2@example.com', 'member');
+  await makeMember(user1.id, club.id);
+  await makeMember(user2.id, club.id);
 
   const signUp = await eventService.signUpForEvent(user1.id, event.id);
 
@@ -198,6 +208,7 @@ test('AC-26: cancelling after the event date throws EventInPast and the row stay
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 2, capacity: 5 });
   const user = await createUser('user@example.com', 'member');
+  await makeMember(user.id, club.id);
 
   const signUp = await eventService.signUpForEvent(user.id, event.id);
 
@@ -219,6 +230,7 @@ test('getUpcomingEvents(userId) returns mySignUpId for an event I am signed up f
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user = await createUser('user@example.com', 'member');
+  await makeMember(user.id, club.id);
 
   let events = await eventService.getUpcomingEvents(user.id);
   assert.strictEqual(events.length, 1);

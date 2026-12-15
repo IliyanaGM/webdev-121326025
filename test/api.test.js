@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
-import { resetDatabase, createUser, createClub, createEvent, startServer, signIn, closePool, makeOrganizer } from './helpers.js';
+import { resetDatabase, createUser, createClub, createEvent, startServer, signIn, closePool, makeOrganizer, makeMember } from './helpers.js';
 import { createApp } from '../src/app.js';
 
 let server;
@@ -23,6 +23,7 @@ test('AC-2: POST /api/events/:id/sign-ups answers 201', async () => {
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user = await createUser('user@example.com', 'member', 'Password123!');
+  await makeMember(user.id, club.id);
   const cookie = await signIn(baseUrl, 'user@example.com', 'Password123!');
 
   const res = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
@@ -44,6 +45,8 @@ test('AC-3: signing up for a full event answers 409', async () => {
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 1 });
   const user1 = await createUser('user1@example.com', 'member', 'Password123!');
   const user2 = await createUser('user2@example.com', 'member', 'Password123!');
+  await makeMember(user1.id, club.id);
+  await makeMember(user2.id, club.id);
   const cookie1 = await signIn(baseUrl, 'user1@example.com', 'Password123!');
   const cookie2 = await signIn(baseUrl, 'user2@example.com', 'Password123!');
 
@@ -70,6 +73,7 @@ test('AC-22: a second sign-up answers 409', async () => {
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user = await createUser('user@example.com', 'member', 'Password123!');
+  await makeMember(user.id, club.id);
   const cookie = await signIn(baseUrl, 'user@example.com', 'Password123!');
 
   await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
@@ -117,6 +121,7 @@ test('AC-21: a past event answers 409', async () => {
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: -2, capacity: 5 });
   const user = await createUser('user@example.com', 'member', 'Password123!');
+  await makeMember(user.id, club.id);
   const cookie = await signIn(baseUrl, 'user@example.com', 'Password123!');
 
   const res = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
@@ -134,6 +139,7 @@ test('AC-5: DELETE /api/sign-ups/:id on my own sign-up answers 204 and the row i
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user = await createUser('user@example.com', 'member', 'Password123!');
+  await makeMember(user.id, club.id);
   const cookie = await signIn(baseUrl, 'user@example.com', 'Password123!');
 
   const signUpRes = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
@@ -173,6 +179,7 @@ test('AC-26: cancelling after the event date answers 409', async () => {
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const user = await createUser('user@example.com', 'member', 'Password123!');
+  await makeMember(user.id, club.id);
   const cookie = await signIn(baseUrl, 'user@example.com', 'Password123!');
 
   const signUpRes = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
@@ -203,6 +210,8 @@ test('AC-11: two sign-up requests from two users for the last place sent togethe
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 1 });
   const user1 = await createUser('user1@example.com', 'member', 'Password123!');
   const user2 = await createUser('user2@example.com', 'member', 'Password123!');
+  await makeMember(user1.id, club.id);
+  await makeMember(user2.id, club.id);
   const cookie1 = await signIn(baseUrl, 'user1@example.com', 'Password123!');
   const cookie2 = await signIn(baseUrl, 'user2@example.com', 'Password123!');
 
@@ -234,9 +243,11 @@ test('AC-23: user B (member) or organizer trying to delete user A sign-up answer
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
 
   const userA = await createUser('usera@example.com', 'member', 'Password123!');
+  await makeMember(userA.id, club.id);
   const cookieA = await signIn(baseUrl, 'usera@example.com', 'Password123!');
 
   const userB = await createUser('userb@example.com', 'member', 'Password123!');
+  await makeMember(userB.id, club.id);
   const cookieB = await signIn(baseUrl, 'userb@example.com', 'Password123!');
 
   const organizer = await createUser('org@example.com', 'organizer', 'Password123!');
@@ -275,6 +286,7 @@ test('AC-24: without any cookie, POST /api/events/:id/sign-ups gets 401 and DELE
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
   const userA = await createUser('usera@example.com', 'member', 'Password123!');
+  await makeMember(userA.id, club.id);
   const cookieA = await signIn(baseUrl, 'usera@example.com', 'Password123!');
 
   const signUpRes = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
@@ -1024,6 +1036,7 @@ test('AC-36: org1 POST /api/events/:id/sign-ups on a club1 event -> 403 with dat
   const org2 = await createUser('org2@example.com', 'organizer', 'Password123!');
   await makeOrganizer(org1.id, club1.id);
   await makeOrganizer(org2.id, club2.id);
+  await makeMember(org2.id, club1.id);
 
   const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
   const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');

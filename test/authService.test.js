@@ -1,7 +1,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
-import { resetDatabase, closePool, createClub, createEvent } from './helpers.js';
+import { resetDatabase, closePool, createClub, createEvent, makeMember } from './helpers.js';
 import * as authService from '../src/services/authService.js';
 import * as eventService from '../src/services/eventService.js';
 import { createGoogleClient } from '../src/services/googleClient.js';
@@ -90,6 +90,7 @@ test('AC-10: Google sign-in links existing account with same verified e-mail (ca
 
   const club = await createClub();
   const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+  await makeMember(regUser.id, club.id);
   await eventService.signUpForEvent(regUser.id, event.id);
 
   const fakeClient = {

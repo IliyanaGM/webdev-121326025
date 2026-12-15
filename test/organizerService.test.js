@@ -1,7 +1,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
-import { resetDatabase, createUser, createClub, createEvent, makeOrganizer, closePool } from './helpers.js';
+import { resetDatabase, createUser, createClub, createEvent, makeOrganizer, makeMember, closePool } from './helpers.js';
 import { createEvent as serviceCreateEvent, updateEvent, listSignUpsForEvent, deleteEvent } from '../src/services/eventService.js';
 
 after(async () => { await closePool(); });
@@ -228,6 +228,7 @@ test('AC-36: org1 calling signUpForEvent for an event of club1 throws OrganizerC
 test('AC-36: org2 (organizer of club2) calling signUpForEvent for the same club1 event succeeds, and sign_ups has one row for org2 and that event', async () => {
   const { club1, org2 } = await setup();
   const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+  await makeMember(org2.id, club1.id);
   await signUpForEvent(org2.id, event.id);
   const res = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, org2.id]);
   assert.strictEqual(res.rows.length, 1);

@@ -31,6 +31,12 @@ export async function runSeeds({ demoUsers = process.env.NODE_ENV !== 'productio
         SELECT $1, id FROM users WHERE email = 'organizer@example.com'
         ON CONFLICT (club_id, user_id) DO NOTHING;
       `, [clubId]);
+
+      await client.query(`
+        INSERT INTO club_members (club_id, user_id)
+        SELECT $1, id FROM users WHERE email = 'member@example.com'
+        ON CONFLICT (club_id, user_id) DO NOTHING;
+      `, [clubId]);
     }
 
     if (organizerEmail) {

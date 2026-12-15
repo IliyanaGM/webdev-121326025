@@ -1,7 +1,7 @@
 import { withTransaction } from '../data/db.js';
 import { findEventByIdForUpdate, findUpcomingEventsWithUserSignUps, insertEvent, updateEventById, deleteEventById, findEventWithSignUpCount } from '../data/eventRepository.js';
 import { insertSignUp, findSignUpByIdWithEvent, deleteSignUp, countSignUpsForEvent, findSignUp, findSignUpNamesForEvent } from '../data/signUpsRepository.js';
-import { isOrganizerOfClub, findClubsOrganizedBy } from '../data/clubRepository.js';
+import { isOrganizerOfClub, findClubsOrganizedBy, isMemberOfClub } from '../data/clubRepository.js';
 import { suggestDescription } from './describe.js';
 import {
   EventNotFound,
@@ -13,7 +13,8 @@ import {
   InvalidEventInput,
   NotClubOrganizer,
   CapacityBelowSignUps,
-  OrganizerCannotSignUp
+  OrganizerCannotSignUp,
+  NotClubMember
 } from './errors.js';
 
 function isValidPositiveInteger(id) {
@@ -172,6 +173,11 @@ export async function signUpForEvent(userId, eventId) {
       throw new OrganizerCannotSignUp();
     }
 
+    const isMember = await isMemberOfClub(userId, event.club_id, client);
+    if (!isMember) {
+      throw new NotClubMember();
+    }
+
     const now = new Date();
     if (new Date(event.event_date) <= now) {
       throw new EventInPast();
@@ -231,7 +237,8 @@ export async function getUpcomingEvents(userId = null) {
         place: row.place,
         freePlaces,
         mySignUpId: row.my_sign_up_id || null,
-        isOrganizer: row.is_organizer
+        isOrganizer: row.is_organizer,
+        isMember: row.is_member
       };
     });
 
@@ -252,20 +259,26 @@ export async function getEvent(userId, eventId) {
   const signUpCount = row.sign_up_count;
   const freePlaces = row.capacity - signUpCount;
 
+  const eventObj = {
+    id: row.id,
+    club_id: row.club_id,
+    title: row.title,
+    description: row.description,
+    event_date: row.event_date,
+    place: row.place,
+    capacity: row.capacity,
+    clubName: row.club_name,
+    clubDescription: row.club_description,
+    signUpCount,
+    freePlaces
+  };
+
+  if (canManage) {
+    eventObj.joinCode = row.join_code;
+  }
+
   return {
-    event: {
-      id: row.id,
-      club_id: row.club_id,
-      title: row.title,
-      description: row.description,
-      event_date: row.event_date,
-      place: row.place,
-      capacity: row.capacity,
-      clubName: row.club_name,
-      clubDescription: row.club_description,
-      signUpCount,
-      freePlaces
-    },
+    event: eventObj,
     canManage
   };
 }

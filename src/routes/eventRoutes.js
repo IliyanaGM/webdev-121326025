@@ -14,6 +14,7 @@ import {
   listMyClubs,
   suggestEventDescription
 } from '../services/eventService.js';
+import { joinClub } from '../services/membershipService.js';
 import {
   EventNotFound,
   EventInPast,
@@ -24,7 +25,10 @@ import {
   InvalidEventInput,
   NotClubOrganizer,
   CapacityBelowSignUps,
-  OrganizerCannotSignUp
+  OrganizerCannotSignUp,
+  InvalidJoinCode,
+  AlreadyMember,
+  NotClubMember
 } from '../services/errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -33,13 +37,13 @@ const __dirname = path.dirname(__filename);
 const router = express.Router();
 
 function handleError(res, err) {
-  if (err instanceof EventNotFound || err instanceof SignUpNotFound) {
+  if (err instanceof EventNotFound || err instanceof SignUpNotFound || err instanceof InvalidJoinCode) {
     return res.status(404).json({ error: err.name, message: err.message });
   }
-  if (err instanceof EventInPast || err instanceof EventFull || err instanceof AlreadySignedUp || err instanceof CapacityBelowSignUps) {
+  if (err instanceof EventInPast || err instanceof EventFull || err instanceof AlreadySignedUp || err instanceof CapacityBelowSignUps || err instanceof AlreadyMember) {
     return res.status(409).json({ error: err.name, message: err.message });
   }
-  if (err instanceof NotOwner || err instanceof NotClubOrganizer || err instanceof OrganizerCannotSignUp) {
+  if (err instanceof NotOwner || err instanceof NotClubOrganizer || err instanceof OrganizerCannotSignUp || err instanceof NotClubMember) {
     return res.status(403).json({ error: err.name, message: err.message });
   }
   if (err instanceof InvalidEventInput) {
@@ -134,6 +138,15 @@ router.get('/api/me/clubs', requireAuth, async (req, res) => {
   try {
     const clubs = await listMyClubs(req.session.userId);
     res.json({ clubs });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.post('/api/clubs/join', requireAuth, async (req, res) => {
+  try {
+    const club = await joinClub(req.session.userId, req.body.code);
+    res.status(201).json(club);
   } catch (err) {
     handleError(res, err);
   }

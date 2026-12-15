@@ -47,11 +47,14 @@ export async function findEventWithSignUpCount(eventId, client = pool) {
       e.event_date,
       e.place,
       e.capacity,
+      c.name AS club_name,
+      c.description AS club_description,
       COUNT(s.id)::int AS sign_up_count
     FROM events e
+    JOIN clubs c ON c.id = e.club_id
     LEFT JOIN sign_ups s ON e.id = s.event_id
     WHERE e.id = $1
-    GROUP BY e.id;
+    GROUP BY e.id, c.id;
   `;
   const result = await client.query(query, [eventId]);
   if (result.rows.length === 0) return undefined;

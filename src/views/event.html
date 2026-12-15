@@ -143,6 +143,18 @@
         h2.textContent = event.title;
         card.appendChild(h2);
 
+        const clubMeta = document.createElement('p');
+        clubMeta.className = 'meta';
+        clubMeta.textContent = `Club: ${event.clubName}`;
+        card.appendChild(clubMeta);
+
+        if (event.clubDescription) {
+          const clubDescMeta = document.createElement('p');
+          clubDescMeta.className = 'meta';
+          clubDescMeta.textContent = event.clubDescription;
+          card.appendChild(clubDescMeta);
+        }
+
         const meta = document.createElement('div');
         meta.className = 'meta';
         meta.textContent = `📅 ${formatEventDate(event.event_date)} · 📍 ${event.place}`;

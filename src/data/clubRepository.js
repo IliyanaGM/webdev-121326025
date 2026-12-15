@@ -29,11 +29,11 @@ export async function findClubById(id, client = pool) {
   return result.rows[0] || null;
 }
 
-export async function insertClub(name, client = pool) {
+export async function insertClub(name, description, client = pool) {
   const query = `
-    INSERT INTO clubs (name) VALUES ($1) RETURNING id, name;
+    INSERT INTO clubs (name, description) VALUES ($1, $2) RETURNING id, name, description;
   `;
-  const result = await client.query(query, [name]);
+  const result = await client.query(query, [name, description]);
   return result.rows[0];
 }
 
@@ -42,6 +42,7 @@ export async function findAllClubsWithOrganizers(client = pool) {
     SELECT
       c.id,
       c.name,
+      c.description,
       COALESCE(
         json_agg(
           json_build_object('id', u.id, 'name', u.name, 'email', u.email)
@@ -52,7 +53,7 @@ export async function findAllClubsWithOrganizers(client = pool) {
     FROM clubs c
     LEFT JOIN club_organizers co ON c.id = co.club_id
     LEFT JOIN users u ON co.user_id = u.id
-    GROUP BY c.id
+    GROUP BY c.id, c.name, c.description
     ORDER BY c.name ASC;
   `;
   const result = await client.query(query);

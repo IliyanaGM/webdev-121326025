@@ -236,6 +236,8 @@ export async function getEvent(userId, eventId) {
       event_date: row.event_date,
       place: row.place,
       capacity: row.capacity,
+      clubName: row.club_name,
+      clubDescription: row.club_description,
       signUpCount,
       freePlaces
     },

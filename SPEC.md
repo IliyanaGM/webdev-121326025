@@ -189,7 +189,7 @@ Where the code does not match the layers
 | AC-41 | test/adminService.test.js "AC-41: removeOrganizer -> row gone, not listed, and createEvent by that user now throws NotClubOrganizer; removing someone who is not an organizer -> OrganizerNotFound"; test/api.test.js "AC-41: admin removes an organizer" |
 | AC-42 | test/adminService.test.js "AC-42: a member and an organizer calling each of the four functions -> NotAdmin; nothing changes"; test/api.test.js "AC-42: member gets 403 and visitor 401 on all admin routes" and "AC-42: /api/auth/me tells the page the user is an admin" |
 | AC-43 | test/filter.test.js (5 tests "AC-43: filterEvents …"); checked in the browser as a member (filter, empty text, mode kept after Sign up / Cancel) |
-| AC-44 | to do |
+| AC-44 | test/adminService.test.js (3 tests "AC-44: …"); test/api.test.js "AC-44: admin creates a club with a description"; test/organizerService.test.js "AC-44: getEvent returns the club name and description"; checked in the browser on /admin and an event page |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -240,3 +240,6 @@ Where the code does not match the layers
 
 ### Slice 7
 - Passed: AC-43. The filter runs in the browser on the list already loaded (no new API); the rule is a small pure function filterEvents, tested on its own.
+
+### Slice 8
+- Passed: AC-44 (migration 007 adds clubs.description NOT NULL DEFAULT '', so old clubs get an empty description). Not done: editing a description later — it can only be set when the club is created, so the seeded Coding Club has none.

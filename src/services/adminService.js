@@ -50,8 +50,12 @@ export async function createClub(adminId, data) {
   if (!name) {
     throw new InvalidClubInput();
   }
+  const description = typeof data.description === 'string' ? data.description.trim() : '';
+  if (description.length > 500) {
+    throw new InvalidClubInput('A description can have at most 500 characters');
+  }
   try {
-    return await insertClub(name);
+    return await insertClub(name, description);
   } catch (err) {
     if (err.code === '23505') {
       throw new ClubNameTaken();

@@ -96,6 +96,10 @@
         <div class="form-group">
           <label for="clubName">Club name</label>
           <input type="text" id="clubName" required>
+        </div>
+        <div class="form-group">
+          <label for="clubDescription">Description <span class="optional">Optional</span></label>
+          <textarea id="clubDescription" maxlength="500"></textarea>
           <div role="alert" id="createClubError"></div>
         </div>
         <button type="submit" class="btn">Create club</button>
@@ -167,6 +171,13 @@
           const h2 = document.createElement('h2');
           h2.textContent = club.name;
           card.appendChild(h2);
+
+          if (club.description) {
+            const descP = document.createElement('p');
+            descP.className = 'meta';
+            descP.textContent = club.description;
+            card.appendChild(descP);
+          }
 
           const orgHeader = document.createElement('h3');
           orgHeader.textContent = 'Organizers';
@@ -280,6 +291,7 @@
     document.getElementById('createClubForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const clubNameInput = document.getElementById('clubName');
+      const clubDescriptionInput = document.getElementById('clubDescription');
       const createClubError = document.getElementById('createClubError');
       createClubError.textContent = '';
 
@@ -287,7 +299,7 @@
         const res = await fetch('/api/admin/clubs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: clubNameInput.value })
+          body: JSON.stringify({ name: clubNameInput.value, description: clubDescriptionInput.value })
         });
         if (res.status === 401) {
           window.location.href = '/login';
@@ -299,6 +311,7 @@
           return;
         }
         clubNameInput.value = '';
+        clubDescriptionInput.value = '';
         createClubError.textContent = '';
         loadClubs();
       } catch (err) {

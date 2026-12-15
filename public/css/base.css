@@ -51,8 +51,10 @@ a.btn, .btn {
   border-radius: 8px;
   font-size: var(--font-size-sm);
   cursor: pointer;
-  display: inline-block;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   transition: background var(--transition);
 }
 
@@ -69,6 +71,7 @@ button {
   border-radius: 8px;
   font-size: var(--font-size-sm);
   cursor: pointer;
+  min-height: 44px;
   transition: background var(--transition);
 }
 

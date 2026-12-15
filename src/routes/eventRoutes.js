@@ -8,6 +8,7 @@ import {
   cancelSignUp,
   createEvent,
   updateEvent,
+  deleteEvent,
   listSignUpsForEvent,
   getEvent,
   listMyClubs,
@@ -79,6 +80,15 @@ router.put('/api/events/:id', requireAuth, async (req, res) => {
   try {
     const event = await updateEvent(req.session.userId, req.params.id, req.body);
     res.json({ event });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.delete('/api/events/:id', requireAuth, async (req, res) => {
+  try {
+    await deleteEvent(req.session.userId, req.params.id);
+    res.status(204).send();
   } catch (err) {
     handleError(res, err);
   }

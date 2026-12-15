@@ -197,7 +197,7 @@ EventInPast, a visitor gets 401; in every refused case nothing changes.
 | AC-42 | test/adminService.test.js "AC-42: a member and an organizer calling each of the four functions -> NotAdmin; nothing changes"; test/api.test.js "AC-42: member gets 403 and visitor 401 on all admin routes" and "AC-42: /api/auth/me tells the page the user is an admin" |
 | AC-43 | test/filter.test.js (5 tests "AC-43: filterEvents …"); checked in the browser as a member (filter, empty text, mode kept after Sign up / Cancel) |
 | AC-44 | test/adminService.test.js (3 tests "AC-44: …"); test/api.test.js "AC-44: admin creates a club with a description"; test/organizerService.test.js "AC-44: getEvent returns the club name and description"; checked in the browser on /admin and an event page |
-| AC-45 | to do |
+| AC-45 | test/organizerService.test.js (4 tests "AC-45: …"); test/api.test.js "AC-45: DELETE /api/events/:id"; checked in the browser as an organizer (confirm, Cancel keeps the event, OK goes to /events) and as a member (no button) |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -251,3 +251,6 @@ EventInPast, a visitor gets 401; in every refused case nothing changes.
 
 ### Slice 8
 - Passed: AC-44 (migration 007 adds clubs.description NOT NULL DEFAULT '', so old clubs get an empty description). Not done: editing a description later — it can only be set when the club is created, so the seeded Coding Club has none.
+
+### Slice 9
+- Passed: AC-45. "Cancel an event" from the topic form is done as delete: the event and its sign-ups go (sign_ups.event_id has ON DELETE CASCADE). The checks are the same and in the same order as for editing, inside a transaction with FOR UPDATE. In the browser the button first got "This page does not exist." because the dev server had been started before the new route — a restart fixed it.

@@ -81,3 +81,7 @@ export async function updateEventById(eventId, { title, description, eventDate, 
   const result = await client.query(query, [title, description || null, eventDate, place, capacity, eventId]);
   return result.rows[0];
 }
+
+export async function deleteEventById(eventId, client = pool) {
+  await client.query('DELETE FROM events WHERE id = $1', [eventId]);
+}

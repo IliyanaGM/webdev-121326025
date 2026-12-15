@@ -184,6 +184,43 @@
           editBtn.textContent = 'Edit';
           actionArea.appendChild(editBtn);
 
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.className = 'btn-danger-secondary';
+          deleteBtn.textContent = 'Delete event';
+          deleteBtn.addEventListener('click', async () => {
+            if (!confirm("Delete this event? Signed-up members will lose their place.")) {
+              return;
+            }
+            errorContainer.textContent = '';
+            try {
+              const delRes = await fetch(`/api/events/${event.id}`, {
+                method: 'DELETE'
+              });
+              if (delRes.status === 401) {
+                window.location.href = '/login';
+                return;
+              }
+              if (delRes.status === 204) {
+                window.location.href = '/events';
+                return;
+              }
+              const errData = await delRes.json();
+              const errDiv = document.createElement('div');
+              errDiv.className = 'error-message';
+              errDiv.setAttribute('role', 'alert');
+              errDiv.textContent = errData.message || 'Could not delete event, please try again.';
+              errorContainer.appendChild(errDiv);
+            } catch (err) {
+              const errDiv = document.createElement('div');
+              errDiv.className = 'error-message';
+              errDiv.setAttribute('role', 'alert');
+              errDiv.textContent = 'Could not delete event, please try again.';
+              errorContainer.appendChild(errDiv);
+            }
+          });
+          actionArea.appendChild(deleteBtn);
+
           card.appendChild(actionArea);
 
           const signUpsSection = document.createElement('div');

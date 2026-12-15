@@ -1,5 +1,5 @@
 import { withTransaction } from '../data/db.js';
-import { findEventByIdForUpdate, findUpcomingEventsWithUserSignUps, insertEvent, updateEventById, findEventWithSignUpCount } from '../data/eventRepository.js';
+import { findEventByIdForUpdate, findUpcomingEventsWithUserSignUps, insertEvent, updateEventById, deleteEventById, findEventWithSignUpCount } from '../data/eventRepository.js';
 import { insertSignUp, findSignUpByIdWithEvent, deleteSignUp, countSignUpsForEvent, findSignUp, findSignUpNamesForEvent } from '../data/signUpsRepository.js';
 import { isOrganizerOfClub, findClubsOrganizedBy } from '../data/clubRepository.js';
 import { suggestDescription } from './describe.js';
@@ -108,6 +108,31 @@ export async function updateEvent(userId, eventId, data) {
       place: data.place.trim(),
       capacity: data.capacity
     }, client);
+  });
+}
+
+export async function deleteEvent(userId, eventId) {
+  if (!isValidPositiveInteger(eventId)) {
+    throw new EventNotFound();
+  }
+
+  return await withTransaction(async (client) => {
+    const event = await findEventByIdForUpdate(client, eventId);
+    if (!event) {
+      throw new EventNotFound();
+    }
+
+    const isOrg = await isOrganizerOfClub(userId, event.club_id, client);
+    if (!isOrg) {
+      throw new NotClubOrganizer();
+    }
+
+    const now = new Date();
+    if (new Date(event.event_date) <= now) {
+      throw new EventInPast();
+    }
+
+    await deleteEventById(eventId, client);
   });
 }
 

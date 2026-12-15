@@ -3,6 +3,7 @@ import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import helmet from 'helmet';
 import pool, { pingDatabase } from './data/db.js';
 import { createAuthRoutes } from './routes/authRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
@@ -15,6 +16,7 @@ const __dirname = path.dirname(__filename);
 export function createApp({ googleClient, pingDatabase: customPingDatabase, secureCookies = process.env.NODE_ENV === 'production' } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.use(helmet({ contentSecurityPolicy: false }));
 
   if (secureCookies) {
     app.set('trust proxy', 1);

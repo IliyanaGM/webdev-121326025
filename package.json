@@ -17,6 +17,7 @@
     "connect-pg-simple": "^10.0.0",
     "express": "^4.21.2",
     "express-session": "^1.18.1",
+    "helmet": "^9.0.0",
     "pg": "^8.13.1"
   },
   "repository": {
@@ -27,7 +28,7 @@
   "author": "",
   "license": "ISC",
   "bugs": {
-      "url": "https://github.com/IliyanaGM/webdev-121326025/issues"
+    "url": "https://github.com/IliyanaGM/webdev-121326025/issues"
   },
   "homepage": "https://github.com/IliyanaGM/webdev-121326025#readme"
 }

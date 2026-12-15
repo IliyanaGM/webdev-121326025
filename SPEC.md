@@ -264,3 +264,6 @@ Where the code does not match the layers
 
 ### Slice 10
 - Passed: AC-46 to AC-48. Built on a separate git branch and merged when everything was green. The new rule made 22 older sign-up tests fail only because their users were not members; they were fixed by adding makeMember(...) — no assertion was changed. Migration 008 gives every existing club its own random code (a volatile DEFAULT is evaluated per row). Sign-ups made before the rule stay.
+
+### Slice 11
+- Passed: AC-49. The first plan counted all events globally and would have changed the production seed; the first seed.js edit changed base event dates; Coding Club had no description in dev; `.section-divider` was invisible. Decided: demo data only in the demoUsers branch, per-event idempotency, and fixed 18:30 Bulgarian time (16:30 UTC).

@@ -108,6 +108,7 @@ test('AC-49: development seed creates 3 clubs with descriptions, 3 demo users (a
   assert.strictEqual(clubsRes.rows[1].name, 'Chess Club');
   assert.notStrictEqual(clubsRes.rows[1].description, '');
   assert.strictEqual(clubsRes.rows[2].name, 'Coding Club');
+  assert.notStrictEqual(clubsRes.rows[2].description, '');
 
   const usersRes = await pool.query('SELECT role, email FROM users ORDER BY email');
   assert.strictEqual(usersRes.rows.length, 3);

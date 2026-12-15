@@ -419,6 +419,7 @@ header nav a[aria-current="page"] {
 .section-divider {
   border-top: 1px solid var(--color-border);
   margin: var(--spacing-sm) 0;
+  align-self: stretch;
 }
 
 .meta-item {

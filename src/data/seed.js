@@ -14,16 +14,38 @@ export async function runSeeds({ demoUsers = process.env.NODE_ENV !== 'productio
     const clubId = clubRes.rows[0].id;
 
     if (demoUsers) {
-      // Seed users (organizer and member) with password "Password123!"
+      // Seed users (admin, organizer, and member) with password "Password123!"
       const passwordHash = await bcrypt.hash('Password123!', 10);
 
       await client.query(`
         INSERT INTO users (email, password_hash, name, role)
         VALUES 
+          ('admin@example.com', $1, 'Admin User', 'admin'),
           ('organizer@example.com', $1, 'Alice Organizer', 'organizer'),
           ('member@example.com', $1, 'Bob Member', 'member')
         ON CONFLICT (email) DO NOTHING;
       `, [passwordHash]);
+
+      // Seed Chess Club and Book Club with descriptions
+      await client.query(`
+        INSERT INTO clubs (name, description)
+        VALUES 
+          ('Chess Club', 'Tactical training, friendly matches, and tournament preparation for players of all skill levels, from absolute beginners to grandmasters.'),
+          ('Book Club', 'Monthly gatherings to discuss contemporary fiction, non-fiction, sci-fi, and thought-provoking literature over coffee and snacks.')
+        ON CONFLICT (name) DO NOTHING;
+      `);
+
+      const chessRes = await client.query('SELECT id FROM clubs WHERE name = $1', ['Chess Club']);
+      const chessClubId = chessRes.rows[0].id;
+
+      const bookRes = await client.query('SELECT id FROM clubs WHERE name = $1', ['Book Club']);
+      const bookClubId = bookRes.rows[0].id;
+
+      // Update Coding Club description in dev seed
+      await client.query(`
+        UPDATE clubs SET description = 'A community for software developers and programming enthusiasts to collaborate on projects, share knowledge, and build cool apps together.'
+        WHERE name = 'Coding Club' AND (description = '' OR description IS NULL);
+      `);
 
       // Rights come only from club_organizers, never from users.role
       await client.query(`
@@ -37,6 +59,31 @@ export async function runSeeds({ demoUsers = process.env.NODE_ENV !== 'productio
         SELECT $1, id FROM users WHERE email = 'member@example.com'
         ON CONFLICT (club_id, user_id) DO NOTHING;
       `, [clubId]);
+
+      // Seed 4 demo future events across Chess Club and Book Club (idempotent per event)
+      const makeDate = (daysAhead) => {
+        const d = new Date();
+        d.setUTCDate(d.getUTCDate() + daysAhead);
+        d.setUTCHours(16, 30, 0, 0);
+        return d;
+      };
+
+      const demoEvents = [
+        { clubId: chessClubId, title: 'Opening Traps and Tactical Motifs', description: 'Master tactical combinations and aggressive opening lines to surprise your opponents.', date: makeDate(17), place: 'Student Union Lounge', capacity: 16 },
+        { clubId: chessClubId, title: 'Rapid Chess Tournament Kickoff', description: 'Swiss-system rapid chess tournament with prizes for the top three finishers.', date: makeDate(24), place: 'Main Hall Room 3', capacity: 32 },
+        { clubId: bookClubId, title: 'Sci-Fi Book Discussion: Dune', description: 'Discussion on Frank Herbert\'s masterwork of science fiction and politics.', date: makeDate(31), place: 'Library Conference Room B', capacity: 15 },
+        { clubId: bookClubId, title: 'Poetry Reading and Open Mic Night', description: 'Share original poetry or favorite verses in a cozy, welcoming atmosphere with tea.', date: makeDate(38), place: 'Campus Cafe Stage', capacity: 5 }
+      ];
+
+      for (const ev of demoEvents) {
+        const existing = await client.query('SELECT id FROM events WHERE club_id = $1 AND title = $2', [ev.clubId, ev.title]);
+        if (existing.rows.length === 0) {
+          await client.query(`
+            INSERT INTO events (club_id, title, description, event_date, place, capacity)
+            VALUES ($1, $2, $3, $4, $5, $6);
+          `, [ev.clubId, ev.title, ev.description, ev.date, ev.place, ev.capacity]);
+        }
+      }
     }
 
     if (organizerEmail) {

@@ -12,56 +12,85 @@
       background: var(--color-card-bg);
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
-      padding: 2rem;
-      margin-bottom: 1.5rem;
+      padding: var(--spacing-xl);
+      margin-bottom: var(--spacing-lg);
       box-shadow: var(--shadow-sm);
+    }
+    .event-detail h1 {
+      margin-top: 0;
+      color: var(--color-primary);
+      margin-bottom: var(--spacing-sm);
     }
     .event-detail h2 {
       margin-top: 0;
-      color: var(--color-primary);
+      font-size: 1.25rem;
+      color: var(--color-text);
+      margin-bottom: var(--spacing-sm);
     }
-    .meta {
+    .event-detail h3 {
+      margin-top: var(--spacing-md);
+      font-size: 1.1rem;
+      color: var(--color-text);
+      margin-bottom: var(--spacing-sm);
+    }
+    .meta-row {
       color: var(--color-muted);
-      font-size: 0.95rem;
-      margin-bottom: 1rem;
+      font-size: var(--font-size-sm);
+      margin-bottom: var(--spacing-sm);
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
     }
     .description {
-      margin-bottom: 1.5rem;
+      margin-bottom: var(--spacing-md);
       line-height: 1.5;
       white-space: pre-wrap;
+      color: var(--color-text);
     }
     .sign-ups-section {
-      margin-top: 2rem;
+      margin-top: var(--spacing-lg);
       border-top: 1px solid var(--color-border);
-      padding-top: 1.5rem;
+      padding-top: var(--spacing-md);
     }
     .sign-ups-section h3 {
       margin-top: 0;
-      font-size: 1.2rem;
       color: var(--color-text);
     }
     .sign-ups-list {
       list-style-type: disc;
       padding-left: 1.5rem;
-      margin: 0.5rem 0;
+      margin: var(--spacing-sm) 0;
+      color: var(--color-text);
     }
     .state-message {
       text-align: center;
-      padding: 3rem;
+      padding: var(--spacing-xl);
       color: var(--color-muted);
-      font-size: 1.1rem;
+      font-size: var(--font-size-base);
     }
     .error-message {
       color: var(--color-danger-text);
       background: var(--color-danger-bg);
       border: 1px solid var(--color-danger-border);
-      padding: 1rem;
+      padding: var(--spacing-md);
       border-radius: var(--radius-sm);
-      margin-bottom: 1rem;
+      margin-bottom: var(--spacing-md);
     }
     .back-link {
+      margin-bottom: var(--spacing-md);
+      color: var(--color-primary);
+      text-decoration: none;
+      font-weight: 500;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .back-link:hover {
+      text-decoration: underline;
+    }
+    .club-chip {
       display: inline-block;
-      margin-top: 1rem;
+      margin-bottom: var(--spacing-md);
     }
   </style>
 </head>
@@ -109,14 +138,15 @@
         }
         if (res.status === 404) {
           container.className = 'state-message';
-          container.textContent = 'This event does not exist';
-          const backDiv = document.createElement('div');
-          const backA = document.createElement('a');
-          backA.href = '/events';
-          backA.className = 'back-link';
-          backA.textContent = 'Back to events';
-          backDiv.appendChild(backA);
-          container.appendChild(backDiv);
+          const topBack = document.createElement('a');
+          topBack.href = '/events';
+          topBack.className = 'back-link';
+          topBack.textContent = '← All events';
+          container.appendChild(topBack);
+
+          const notFoundP = document.createElement('p');
+          notFoundP.textContent = 'This event does not exist';
+          container.appendChild(notFoundP);
           return;
         }
         if (!res.ok) {
@@ -130,6 +160,12 @@
         container.className = '';
         container.textContent = '';
 
+        const topBack = document.createElement('a');
+        topBack.href = '/events';
+        topBack.className = 'back-link';
+        topBack.textContent = '← All events';
+        container.appendChild(topBack);
+
         const card = document.createElement('div');
         card.className = 'event-detail';
 
@@ -137,47 +173,59 @@
         h1.textContent = event.title;
         card.appendChild(h1);
 
-        const clubMeta = document.createElement('p');
-        clubMeta.className = 'meta';
-        clubMeta.textContent = `Club: ${event.clubName}`;
-        card.appendChild(clubMeta);
+        const clubChip = document.createElement('span');
+        clubChip.className = 'chip club-chip';
+        clubChip.textContent = event.clubName;
+        card.appendChild(clubChip);
 
         if (event.joinCode) {
           const joinCodeMeta = document.createElement('p');
-          joinCodeMeta.className = 'meta';
+          joinCodeMeta.className = 'meta-row';
           joinCodeMeta.textContent = `Join code: ${event.joinCode}`;
           card.appendChild(joinCodeMeta);
         }
 
-        if (event.clubDescription) {
-          const clubDescMeta = document.createElement('p');
-          clubDescMeta.className = 'meta';
-          clubDescMeta.textContent = event.clubDescription;
-          card.appendChild(clubDescMeta);
-        }
+        const dateRow = document.createElement('div');
+        dateRow.className = 'meta-row';
+        dateRow.textContent = `📅 ${formatEventDate(event.event_date)}`;
+        card.appendChild(dateRow);
 
-        const meta = document.createElement('div');
-        meta.className = 'meta';
-        meta.textContent = `📅 ${formatEventDate(event.event_date)} · 📍 ${event.place}`;
-        card.appendChild(meta);
+        const placeRow = document.createElement('div');
+        placeRow.className = 'meta-row';
+        placeRow.textContent = `📍 ${event.place}`;
+        card.appendChild(placeRow);
+
+        const placesRow = document.createElement('div');
+        placesRow.className = 'meta-row';
+        const placesSpan = document.createElement('span');
+        placesSpan.className = event.freePlaces <= 5 ? 'chip chip-warn' : 'chip';
+        placesSpan.textContent = `${event.freePlaces} of ${event.capacity} places free`;
+        placesRow.appendChild(placesSpan);
+        card.appendChild(placesRow);
 
         if (event.description) {
+          const h3 = document.createElement('h3');
+          h3.textContent = 'About this event';
+          card.appendChild(h3);
+
           const desc = document.createElement('div');
           desc.className = 'description';
           desc.textContent = event.description;
           card.appendChild(desc);
         }
 
-        const placesSpan = document.createElement('span');
-        placesSpan.className = event.freePlaces <= 5 ? 'chip chip-warn' : 'chip';
-        placesSpan.textContent = `${event.freePlaces} of ${event.capacity} places free`;
-        card.appendChild(placesSpan);
+        if (canManage) {
+          const orgSpan = document.createElement('span');
+          orgSpan.className = 'chip club-chip';
+          orgSpan.textContent = 'You organize this event';
+          card.appendChild(orgSpan);
+        }
 
         if (canManage) {
           const actionArea = document.createElement('div');
-          actionArea.style.marginTop = '1.5rem';
+          actionArea.style.marginTop = 'var(--spacing-md)';
           actionArea.style.display = 'flex';
-          actionArea.style.gap = '1rem';
+          actionArea.style.gap = 'var(--spacing-md)';
 
           const editBtn = document.createElement('a');
           editBtn.href = `/events/${event.id}/edit`;
@@ -273,11 +321,21 @@
 
         container.appendChild(card);
 
-        const backLink = document.createElement('a');
-        backLink.href = '/events';
-        backLink.className = 'back-link';
-        backLink.textContent = 'Back to events';
-        container.appendChild(backLink);
+        if (event.clubDescription) {
+          const clubCard = document.createElement('div');
+          clubCard.className = 'event-detail';
+
+          const clubH2 = document.createElement('h2');
+          clubH2.textContent = `About ${event.clubName}`;
+          clubCard.appendChild(clubH2);
+
+          const clubDesc = document.createElement('div');
+          clubDesc.className = 'description';
+          clubDesc.textContent = event.clubDescription;
+          clubCard.appendChild(clubDesc);
+
+          container.appendChild(clubCard);
+        }
 
       } catch (err) {
         container.textContent = '';
@@ -286,11 +344,11 @@
         globalErr.textContent = 'Could not load the event, please try again';
         errorContainer.appendChild(globalErr);
 
-        const backLink = document.createElement('a');
-        backLink.href = '/events';
-        backLink.className = 'back-link';
-        backLink.textContent = 'Back to events';
-        container.appendChild(backLink);
+        const topBack = document.createElement('a');
+        topBack.href = '/events';
+        topBack.className = 'back-link';
+        topBack.textContent = '← All events';
+        container.appendChild(topBack);
       }
     }
 

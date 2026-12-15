@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { rateLimit } from 'express-rate-limit';
 import { requireAuth } from '../middleware/requireAuth.js';
 import {
   getUpcomingEvents,
@@ -35,6 +36,15 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const router = express.Router();
+
+const describeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.session.userId),
+  handler: (req, res) => res.status(429).json({ error: 'TooManyRequests', message: 'Too many suggestion requests, please try again in 15 minutes.' })
+});
 
 function handleError(res, err) {
   if (err instanceof EventNotFound || err instanceof SignUpNotFound || err instanceof InvalidJoinCode) {
@@ -71,7 +81,7 @@ router.post('/api/events', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/api/events/describe', requireAuth, async (req, res) => {
+router.post('/api/events/describe', requireAuth, describeLimiter, async (req, res) => {
   try {
     const result = await suggestEventDescription(req.session.userId, req.body);
     res.json(result);

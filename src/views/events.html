@@ -52,6 +52,17 @@
       outline: 3px solid var(--color-focus);
       outline-offset: 2px;
     }
+    .filter-group {
+      margin-bottom: var(--spacing-md);
+      visibility: hidden;
+    }
+    .filter-group.loaded {
+      visibility: visible;
+    }
+    #userName {
+      display: inline-block;
+      min-width: 9rem;
+    }
     .layout-container {
       display: flex;
       flex-direction: column;
@@ -106,7 +117,7 @@
   <main>
     <h1>Upcoming Events</h1>
     <div id="errorContainer"></div>
-    <div id="filterGroupContainer" style="display: none; margin-bottom: var(--spacing-md);">
+    <div id="filterGroupContainer" class="filter-group">
       <div role="group" aria-label="Show" style="display: flex; gap: var(--spacing-sm);">
         <button type="button" id="filterAllBtn" class="filter-toggle-btn" aria-pressed="true">All events</button>
         <button type="button" id="filterClubsBtn" class="filter-toggle-btn" aria-pressed="false">My clubs</button>
@@ -391,7 +402,7 @@
         const data = await res.json();
         lastEvents = data.events;
         sidePanel.style.display = 'block';
-        filterGroupContainer.style.display = 'block';
+        filterGroupContainer.classList.add('loaded');
 
         renderEvents();
       } catch (err) {

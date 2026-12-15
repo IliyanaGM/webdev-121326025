@@ -52,3 +52,26 @@ test("AC-43: filterEvents input array is not changed", () => {
   filterEvents(events, 'mine');
   assert.deepStrictEqual(events, copy);
 });
+
+test("AC-43: filterEvents mode 'mine-clubs' returns only events with isMember === true, order kept", () => {
+  const events = [
+    { id: 1, isMember: false },
+    { id: 2, isMember: true },
+    { id: 3, isMember: false },
+    { id: 4, isMember: true }
+  ];
+  const result = filterEvents(events, 'mine-clubs');
+  assert.deepStrictEqual(result, [
+    { id: 2, isMember: true },
+    { id: 4, isMember: true }
+  ]);
+});
+
+test("AC-43: filterEvents mode 'mine-clubs' with no member events returns []", () => {
+  const events = [
+    { id: 1, isMember: false },
+    { id: 2, isMember: false }
+  ];
+  const result = filterEvents(events, 'mine-clubs');
+  assert.deepStrictEqual(result, []);
+});

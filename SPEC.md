@@ -136,7 +136,7 @@ Where the code does not match the layers
 - [AC-42] A member or an organizer who sends `GET /api/admin/clubs`, `POST /api/admin/clubs`, `POST /api/admin/clubs/:id/organizers` or `DELETE /api/admin/clubs/:id/organizers/:userId` gets `403`, and a visitor who is not signed in gets `401`; nothing changes.
 
 ### Slice 7: my sign-ups
-- [AC-43] On /events a signed-in user can switch between "All events" and "My sign-ups"; "My sign-ups" shows only the events they are signed up for (mySignUpId is not null), and an empty list says "You are not signed up for any upcoming event."
+- [AC-43] On /events a signed-in user can switch between "All events" and "My sign-ups"; "My sign-ups" shows only the events they are signed up for (mySignUpId is not null), and an empty list says "You are not signed up for any upcoming event." A third option "My clubs" shows only events of clubs I am a member of (isMember true).
 
 ### Slice 8: club description
 - [AC-44] An administrator can give a club an optional description (trimmed, at most 500 characters); it is shown on /admin and on the event page. A longer description gets 422 InvalidClubInput and no club is created.
@@ -147,7 +147,7 @@ Where the code does not match the layers
 ### Slice 10: club membership
 - [AC-46] Every club has a join code of 8 letters and digits, unique; the administrator sees it on /admin and an organizer of the club sees it on the event page; a member who does not organize the club never gets the code from the API.
 - [AC-47] A signed-in user who enters a join code on /events becomes a member of that club: POST /api/clubs/join with { code } answers 201 with the club; the code is trimmed and not case-sensitive; an unknown code gets 404 InvalidJoinCode, joining the same club twice gets 409 AlreadyMember, a visitor gets 401; nothing changes when refused.
-- [AC-48] Only members of the event's club can sign up: anyone else gets 403 NotClubMember and no sign-up row; an organizer of a club counts as its member (the AC-36 rule still applies to their own club). On /events an event of a club I am not in shows "Join the club to sign up" instead of the Sign up button.
+- [AC-48] Only members of the event's club can sign up: anyone else gets 403 NotClubMember and no sign-up row; an organizer of a club counts as its member (the AC-36 rule still applies to their own club). On /events an event of a club I am not in shows "Join the club to sign up" instead of the Sign up button. Each card on /events shows the club name.
 
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
@@ -198,9 +198,9 @@ Where the code does not match the layers
 | AC-43 | test/filter.test.js (5 tests "AC-43: filterEvents …"); checked in the browser as a member (filter, empty text, mode kept after Sign up / Cancel) |
 | AC-44 | test/adminService.test.js (3 tests "AC-44: …"); test/api.test.js "AC-44: admin creates a club with a description"; test/organizerService.test.js "AC-44: getEvent returns the club name and description"; checked in the browser on /admin and an event page |
 | AC-45 | test/organizerService.test.js (4 tests "AC-45: …"); test/api.test.js "AC-45: DELETE /api/events/:id"; checked in the browser as an organizer (confirm, Cancel keeps the event, OK goes to /events) and as a member (no button) |
-| AC-46 | to do |
-| AC-47 | to do |
-| AC-48 | to do |
+| AC-46 | test/adminService.test.js "AC-46: new clubs get different 8-character join codes…"; test/organizerService.test.js "AC-46: getEvent gives joinCode to an organizer… and not to a member"; checked in the browser on /admin and on an event page as an organizer |
+| AC-47 | test/membershipService.test.js (5 tests "AC-47: …"); test/api.test.js "AC-47: POST /api/clubs/join …"; checked in the browser (wrong code, join, join again) |
+| AC-48 | test/eventService.test.js (3 tests "AC-48: …"); test/api.test.js "AC-48: sign-up by a non-member answers 403 NotClubMember"; checked in the browser as a non-member before and after joining |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
@@ -257,3 +257,6 @@ Where the code does not match the layers
 
 ### Slice 9
 - Passed: AC-45. "Cancel an event" from the topic form is done as delete: the event and its sign-ups go (sign_ups.event_id has ON DELETE CASCADE). The checks are the same and in the same order as for editing, inside a transaction with FOR UPDATE. In the browser the button first got "This page does not exist." because the dev server had been started before the new route — a restart fixed it.
+
+### Slice 10
+- Passed: AC-46 to AC-48. Built on a separate git branch and merged when everything was green. The new rule made 22 older sign-up tests fail only because their users were not members; they were fixed by adding makeMember(...) — no assertion was changed. Migration 008 gives every existing club its own random code (a volatile DEFAULT is evaluated per row). Sign-ups made before the rule stay.

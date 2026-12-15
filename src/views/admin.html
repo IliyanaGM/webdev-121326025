@@ -155,6 +155,11 @@
           h2.textContent = club.name;
           card.appendChild(h2);
 
+          const joinCodeP = document.createElement('p');
+          joinCodeP.className = 'meta';
+          joinCodeP.textContent = `Join code: ${club.joinCode}`;
+          card.appendChild(joinCodeP);
+
           if (club.description) {
             const descP = document.createElement('p');
             descP.className = 'meta';

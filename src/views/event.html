@@ -148,6 +148,13 @@
         clubMeta.textContent = `Club: ${event.clubName}`;
         card.appendChild(clubMeta);
 
+        if (event.joinCode) {
+          const joinCodeMeta = document.createElement('p');
+          joinCodeMeta.className = 'meta';
+          joinCodeMeta.textContent = `Join code: ${event.joinCode}`;
+          card.appendChild(joinCodeMeta);
+        }
+
         if (event.clubDescription) {
           const clubDescMeta = document.createElement('p');
           clubDescMeta.className = 'meta';

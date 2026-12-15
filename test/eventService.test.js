@@ -332,3 +332,18 @@ test('AC-48: getUpcomingEvents returns isMember true for my clubs and false for 
   const org2Ev2 = org2Events.find(e => e.id === event2.id);
   assert.strictEqual(org2Ev2.isMember, true);
 });
+
+test('AC-48: getUpcomingEvents returns the club name of each event', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const event1 = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+  const event2 = await createEvent(club2.id, { daysFromNow: 5, capacity: 5 });
+
+  const user = await createUser('user@example.com', 'member');
+  const events = await eventService.getUpcomingEvents(user.id);
+  const ev1 = events.find(e => e.id === event1.id);
+  const ev2 = events.find(e => e.id === event2.id);
+  assert.strictEqual(ev1.clubName, 'Club One');
+  assert.strictEqual(ev2.clubName, 'Club Two');
+});

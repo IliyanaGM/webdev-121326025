@@ -69,6 +69,18 @@
 
   <main>
     <div id="errorContainer"></div>
+    <div id="joinClubContainer" style="display: none; margin-bottom: var(--spacing-md);">
+      <form id="joinClubForm" style="background: var(--color-card-bg); padding: var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: var(--spacing-sm); max-width: 400px;">
+        <h3 style="margin-top: 0; font-size: 1rem;">Join a club</h3>
+        <div>
+          <label for="joinCode">Club join code</label>
+          <input type="text" id="joinCode" autocomplete="off" required>
+        </div>
+        <button type="submit" class="btn" style="align-self: flex-start;">Join</button>
+        <div role="status" id="joinStatus" style="font-size: var(--font-size-sm); color: var(--color-success-text);"></div>
+        <div role="alert" id="joinError" style="font-size: var(--font-size-sm); color: var(--color-danger-text);"></div>
+      </form>
+    </div>
     <div id="filterGroupContainer" style="display: none; margin-bottom: var(--spacing-md);">
       <div role="group" aria-label="Show" style="display: flex; gap: var(--spacing-sm);">
         <button type="button" id="filterAllBtn" class="filter-toggle-btn" aria-pressed="true">All events</button>
@@ -215,6 +227,11 @@
           orgSpan.className = 'chip';
           orgSpan.textContent = 'You organize this event';
           actionArea.appendChild(orgSpan);
+        } else if (event.isMember === false) {
+          const notMemberText = document.createElement('span');
+          notMemberText.className = 'meta';
+          notMemberText.textContent = 'Join the club to sign up';
+          actionArea.appendChild(notMemberText);
         } else if (event.freePlaces > 0) {
           const signUpBtn = document.createElement('button');
           signUpBtn.textContent = 'Sign up';
@@ -257,6 +274,41 @@
       });
     }
 
+    const joinClubForm = document.getElementById('joinClubForm');
+    const joinClubContainer = document.getElementById('joinClubContainer');
+    const joinCodeInput = document.getElementById('joinCode');
+    const joinStatus = document.getElementById('joinStatus');
+    const joinError = document.getElementById('joinError');
+
+    joinClubForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      joinStatus.textContent = '';
+      joinError.textContent = '';
+      const code = joinCodeInput.value.trim();
+      if (!code) return;
+      try {
+        const res = await fetch('/api/clubs/join', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        });
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 201) {
+          joinCodeInput.value = '';
+          joinStatus.textContent = `You joined ${data.name || 'the club'}.`;
+          loadEvents();
+        } else {
+          joinError.textContent = data.message || 'Could not join club.';
+        }
+      } catch (err) {
+        joinError.textContent = 'Could not reach the server, please try again.';
+      }
+    });
+
     async function loadEvents() {
       const container = document.getElementById('eventsContainer');
       const errorContainer = document.getElementById('errorContainer');
@@ -277,6 +329,7 @@
 
         const data = await res.json();
         lastEvents = data.events;
+        joinClubContainer.style.display = 'block';
         filterGroupContainer.style.display = 'block';
 
         renderEvents();

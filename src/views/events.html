@@ -33,6 +33,25 @@
       align-items: center;
       gap: var(--spacing-md);
     }
+    .filter-toggle-btn {
+      min-height: 44px;
+      padding: 0 var(--spacing-md);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      border: 1px solid var(--color-input-border);
+      color: var(--color-text);
+      font-size: var(--font-size-sm);
+      cursor: pointer;
+    }
+    .filter-toggle-btn[aria-pressed="true"] {
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      border-color: var(--color-primary);
+    }
+    .filter-toggle-btn:focus-visible {
+      outline: 3px solid var(--color-focus);
+      outline-offset: 2px;
+    }
   </style>
 </head>
 <body class="app">
@@ -50,11 +69,39 @@
 
   <main>
     <div id="errorContainer"></div>
+    <div id="filterGroupContainer" style="display: none; margin-bottom: var(--spacing-md);">
+      <div role="group" aria-label="Show" style="display: flex; gap: var(--spacing-sm);">
+        <button type="button" id="filterAllBtn" class="filter-toggle-btn" aria-pressed="true">All events</button>
+        <button type="button" id="filterMineBtn" class="filter-toggle-btn" aria-pressed="false">My sign-ups</button>
+      </div>
+    </div>
     <div id="eventsContainer" class="state-message">Loading events...</div>
   </main>
 
   <script type="module">
     import { formatEventDate } from '/js/format.js';
+    import { filterEvents } from '/js/filter.js';
+
+    let currentMode = 'all';
+    let lastEvents = [];
+
+    const filterAllBtn = document.getElementById('filterAllBtn');
+    const filterMineBtn = document.getElementById('filterMineBtn');
+    const filterGroupContainer = document.getElementById('filterGroupContainer');
+
+    filterAllBtn.addEventListener('click', () => {
+      currentMode = 'all';
+      filterAllBtn.setAttribute('aria-pressed', 'true');
+      filterMineBtn.setAttribute('aria-pressed', 'false');
+      renderEvents();
+    });
+
+    filterMineBtn.addEventListener('click', () => {
+      currentMode = 'mine';
+      filterAllBtn.setAttribute('aria-pressed', 'false');
+      filterMineBtn.setAttribute('aria-pressed', 'true');
+      renderEvents();
+    });
 
     async function loadUser() {
       try {
@@ -72,6 +119,142 @@
       } catch (err) {
         console.error('Failed to load user:', err);
       }
+    }
+
+    function renderEvents() {
+      const container = document.getElementById('eventsContainer');
+      if (!lastEvents || lastEvents.length === 0) {
+        container.className = 'state-message';
+        container.textContent = 'No upcoming events yet. Check back soon.';
+        return;
+      }
+
+      const events = filterEvents(lastEvents, currentMode);
+
+      if (events.length === 0) {
+        container.className = 'state-message';
+        container.textContent = currentMode === 'mine'
+          ? 'You are not signed up for any upcoming event.'
+          : 'No upcoming events yet. Check back soon.';
+        return;
+      }
+
+      container.className = 'card-grid';
+      container.textContent = '';
+
+      events.forEach(event => {
+        const card = document.createElement('div');
+        card.className = 'event-card';
+        card.dataset.eventId = event.id;
+
+        const h3 = document.createElement('h3');
+        const titleLink = document.createElement('a');
+        titleLink.href = `/events/${event.id}`;
+        titleLink.textContent = event.title;
+        h3.appendChild(titleLink);
+        card.appendChild(h3);
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = `📅 ${formatEventDate(event.date)} · 📍 ${event.place}`;
+        card.appendChild(meta);
+
+        const freeSpan = document.createElement('span');
+        if (event.freePlaces === 0) {
+          freeSpan.className = 'chip chip-warn';
+          freeSpan.textContent = 'Full';
+        } else {
+          freeSpan.className = event.freePlaces <= 5 ? 'chip chip-warn' : 'chip';
+          freeSpan.textContent = `${event.freePlaces} places free`;
+        }
+        card.appendChild(freeSpan);
+
+        const actionArea = document.createElement('div');
+        actionArea.className = 'action-area';
+
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'event-error';
+
+        if (event.mySignUpId) {
+          const statusSpan = document.createElement('span');
+          statusSpan.className = 'chip-success';
+          statusSpan.textContent = 'You are signed up';
+          actionArea.appendChild(statusSpan);
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.textContent = 'Cancel';
+          cancelBtn.addEventListener('click', async () => {
+            cancelBtn.disabled = true;
+            cancelBtn.textContent = 'Cancelling…';
+            errorDiv.textContent = '';
+            try {
+              const cancelRes = await fetch(`/api/sign-ups/${event.mySignUpId}`, {
+                method: 'DELETE'
+              });
+              if (cancelRes.status === 401) {
+                window.location.href = '/login';
+                return;
+              }
+              if (!cancelRes.ok) {
+                const errData = await cancelRes.json().catch(() => ({}));
+                errorDiv.textContent = errData.message || 'Could not cancel right now, please try again.';
+                cancelBtn.disabled = false;
+                cancelBtn.textContent = 'Cancel';
+                return;
+              }
+              loadEvents();
+            } catch (err) {
+              errorDiv.textContent = 'Could not reach the server, please try again';
+              cancelBtn.disabled = false;
+              cancelBtn.textContent = 'Cancel';
+            }
+          });
+          actionArea.appendChild(cancelBtn);
+        } else if (event.isOrganizer) {
+          const orgSpan = document.createElement('span');
+          orgSpan.className = 'chip';
+          orgSpan.textContent = 'You organize this event';
+          actionArea.appendChild(orgSpan);
+        } else if (event.freePlaces > 0) {
+          const signUpBtn = document.createElement('button');
+          signUpBtn.textContent = 'Sign up';
+          signUpBtn.addEventListener('click', async () => {
+            signUpBtn.disabled = true;
+            signUpBtn.textContent = 'Signing up…';
+            errorDiv.textContent = '';
+            try {
+              const signRes = await fetch(`/api/events/${event.id}/sign-ups`, {
+                method: 'POST'
+              });
+              if (signRes.status === 401) {
+                window.location.href = '/login';
+                return;
+              }
+              if (!signRes.ok) {
+                const errData = await signRes.json().catch(() => ({}));
+                errorDiv.textContent = errData.message || 'Could not sign up right now, please try again.';
+                signUpBtn.disabled = false;
+                signUpBtn.textContent = 'Sign up';
+                return;
+              }
+              loadEvents();
+            } catch (err) {
+              errorDiv.textContent = 'Could not reach the server, please try again';
+              signUpBtn.disabled = false;
+              signUpBtn.textContent = 'Sign up';
+            }
+          });
+          actionArea.appendChild(signUpBtn);
+        } else {
+          const noPlacesSpan = document.createElement('span');
+          noPlacesSpan.textContent = 'No places left';
+          actionArea.appendChild(noPlacesSpan);
+        }
+
+        card.appendChild(actionArea);
+        card.appendChild(errorDiv);
+        container.appendChild(card);
+      });
     }
 
     async function loadEvents() {
@@ -93,130 +276,10 @@
         }
 
         const data = await res.json();
-        const events = data.events;
+        lastEvents = data.events;
+        filterGroupContainer.style.display = 'block';
 
-        if (!events || events.length === 0) {
-          container.className = 'state-message';
-          container.textContent = 'No upcoming events yet. Check back soon.';
-          return;
-        }
-
-        container.className = 'card-grid';
-        container.textContent = '';
-
-        events.forEach(event => {
-          const card = document.createElement('div');
-          card.className = 'event-card';
-          card.dataset.eventId = event.id;
-
-          const h3 = document.createElement('h3');
-          const titleLink = document.createElement('a');
-          titleLink.href = `/events/${event.id}`;
-          titleLink.textContent = event.title;
-          h3.appendChild(titleLink);
-          card.appendChild(h3);
-
-          const meta = document.createElement('div');
-          meta.className = 'meta';
-          meta.textContent = `📅 ${formatEventDate(event.date)} · 📍 ${event.place}`;
-          card.appendChild(meta);
-
-          const freeSpan = document.createElement('span');
-          if (event.freePlaces === 0) {
-            freeSpan.className = 'chip chip-warn';
-            freeSpan.textContent = 'Full';
-          } else {
-            freeSpan.className = event.freePlaces <= 5 ? 'chip chip-warn' : 'chip';
-            freeSpan.textContent = `${event.freePlaces} places free`;
-          }
-          card.appendChild(freeSpan);
-
-          const actionArea = document.createElement('div');
-          actionArea.className = 'action-area';
-
-          const errorDiv = document.createElement('div');
-          errorDiv.className = 'event-error';
-
-          if (event.mySignUpId) {
-            const statusSpan = document.createElement('span');
-            statusSpan.className = 'chip-success';
-            statusSpan.textContent = 'You are signed up';
-            actionArea.appendChild(statusSpan);
-
-            const cancelBtn = document.createElement('button');
-            cancelBtn.textContent = 'Cancel';
-            cancelBtn.addEventListener('click', async () => {
-              cancelBtn.disabled = true;
-              cancelBtn.textContent = 'Cancelling…';
-              errorDiv.textContent = '';
-              try {
-                const cancelRes = await fetch(`/api/sign-ups/${event.mySignUpId}`, {
-                  method: 'DELETE'
-                });
-                if (cancelRes.status === 401) {
-                  window.location.href = '/login';
-                  return;
-                }
-                if (!cancelRes.ok) {
-                  const errData = await cancelRes.json().catch(() => ({}));
-                  errorDiv.textContent = errData.message || 'Could not cancel right now, please try again.';
-                  cancelBtn.disabled = false;
-                  cancelBtn.textContent = 'Cancel';
-                  return;
-                }
-                loadEvents();
-              } catch (err) {
-                errorDiv.textContent = 'Could not reach the server, please try again';
-                cancelBtn.disabled = false;
-                cancelBtn.textContent = 'Cancel';
-              }
-            });
-            actionArea.appendChild(cancelBtn);
-          } else if (event.isOrganizer) {
-            const orgSpan = document.createElement('span');
-            orgSpan.className = 'chip';
-            orgSpan.textContent = 'You organize this event';
-            actionArea.appendChild(orgSpan);
-          } else if (event.freePlaces > 0) {
-            const signUpBtn = document.createElement('button');
-            signUpBtn.textContent = 'Sign up';
-            signUpBtn.addEventListener('click', async () => {
-              signUpBtn.disabled = true;
-              signUpBtn.textContent = 'Signing up…';
-              errorDiv.textContent = '';
-              try {
-                const signRes = await fetch(`/api/events/${event.id}/sign-ups`, {
-                  method: 'POST'
-                });
-                if (signRes.status === 401) {
-                  window.location.href = '/login';
-                  return;
-                }
-                if (!signRes.ok) {
-                  const errData = await signRes.json().catch(() => ({}));
-                  errorDiv.textContent = errData.message || 'Could not sign up right now, please try again.';
-                  signUpBtn.disabled = false;
-                  signUpBtn.textContent = 'Sign up';
-                  return;
-                }
-                loadEvents();
-              } catch (err) {
-                errorDiv.textContent = 'Could not reach the server, please try again';
-                signUpBtn.disabled = false;
-                signUpBtn.textContent = 'Sign up';
-              }
-            });
-            actionArea.appendChild(signUpBtn);
-          } else {
-            const noPlacesSpan = document.createElement('span');
-            noPlacesSpan.textContent = 'No places left';
-            actionArea.appendChild(noPlacesSpan);
-          }
-
-          card.appendChild(actionArea);
-          card.appendChild(errorDiv);
-          container.appendChild(card);
-        });
+        renderEvents();
       } catch (err) {
         container.textContent = '';
         errorContainer.textContent = '';

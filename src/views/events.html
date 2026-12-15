@@ -89,18 +89,22 @@
 </head>
 <body class="app">
   <header>
-    <div style="display: flex; align-items: center; gap: 1rem;">
-      <h1>Upcoming Events</h1>
-      <a href="/events/new" class="btn" id="newEventLink" style="display: none;">New event</a>
-      <a href="/admin" class="btn" id="adminLink" style="display: none;">Admin</a>
+    <div class="header-left">
+      <a href="/events" class="brand">Club Events</a>
+      <nav aria-label="Main navigation">
+        <a href="/events" aria-current="page">Events</a>
+        <a href="/events/new" id="newEventLink" style="display: none;">New event</a>
+        <a href="/admin" id="adminLink" style="display: none;">Admin</a>
+      </nav>
     </div>
     <div>
       <span class="user-info" id="userName">Loading user...</span>
-      <button id="signOutBtn" style="margin-left: 1rem;">Sign out</button>
+      <button id="signOutBtn" style="margin-left: var(--spacing-sm);">Sign out</button>
     </div>
   </header>
 
   <main>
+    <h1>Upcoming Events</h1>
     <div id="errorContainer"></div>
     <div id="filterGroupContainer" style="display: none; margin-bottom: var(--spacing-md);">
       <div role="group" aria-label="Show" style="display: flex; gap: var(--spacing-sm);">
@@ -134,6 +138,7 @@
   <script type="module">
     import { formatEventDate } from '/js/format.js';
     import { filterEvents } from '/js/filter.js';
+    import { setupNav } from '/js/nav.js';
 
     let currentMode = 'all';
     let lastEvents = [];
@@ -167,24 +172,6 @@
       filterMineBtn.setAttribute('aria-pressed', 'true');
       renderEvents();
     });
-
-    async function loadUser() {
-      try {
-        const res = await fetch('/api/auth/me');
-        if (res.ok) {
-          const data = await res.json();
-          document.getElementById('userName').textContent = data.user.name || data.user.email;
-          if (data.user.role === 'admin') {
-            const adminLink = document.getElementById('adminLink');
-            if (adminLink) adminLink.style.display = 'inline-block';
-          }
-        } else {
-          document.getElementById('userName').textContent = '';
-        }
-      } catch (err) {
-        console.error('Failed to load user:', err);
-      }
-    }
 
     function renderEvents() {
       const container = document.getElementById('eventsContainer');
@@ -402,21 +389,6 @@
       }
     }
 
-    async function checkClubs() {
-      try {
-        const res = await fetch('/api/me/clubs');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.clubs && data.clubs.length > 0) {
-            const link = document.getElementById('newEventLink');
-            if (link) link.style.display = 'inline-block';
-          }
-        }
-      } catch (err) {
-        console.error('Failed to check clubs:', err);
-      }
-    }
-
     document.getElementById('signOutBtn').addEventListener('click', async () => {
       const errorContainer = document.getElementById('errorContainer');
       errorContainer.textContent = '';
@@ -438,8 +410,7 @@
       }
     });
 
-    loadUser();
-    checkClubs();
+    setupNav();
     loadEvents();
   </script>
 </body>

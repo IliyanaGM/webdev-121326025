@@ -60,20 +60,25 @@
 </head>
 <body class="app">
   <header>
-    <div style="display: flex; align-items: center; gap: 1rem;">
-      <h1>Administration</h1>
-      <a href="/events" class="btn">Events</a>
+    <div class="header-left">
+      <a href="/events" class="brand">Club Events</a>
+      <nav aria-label="Main navigation">
+        <a href="/events">Events</a>
+        <a href="/events/new" id="newEventLink" style="display: none;">New event</a>
+        <a href="/admin" id="adminLink" aria-current="page" style="display: none;">Admin</a>
+      </nav>
     </div>
     <div>
       <span class="user-info" id="userName">Loading user...</span>
-      <button id="signOutBtn" style="margin-left: 1rem;">Sign out</button>
+      <button id="signOutBtn" style="margin-left: var(--spacing-sm);">Sign out</button>
     </div>
   </header>
 
   <main>
+    <h1>Administration</h1>
     <div id="errorContainer"></div>
 
-    <section style="margin-bottom: var(--spacing-lg);" id="newClubSection">
+    <section id="newClubSection" class="form-container">
       <h2>New club</h2>
       <form id="createClubForm">
         <div class="form-group">
@@ -96,19 +101,7 @@
   </main>
 
   <script type="module">
-    async function loadUser() {
-      try {
-        const res = await fetch('/api/auth/me');
-        if (res.ok) {
-          const data = await res.json();
-          document.getElementById('userName').textContent = data.user.name || data.user.email;
-        } else if (res.status === 401) {
-          window.location.href = '/login';
-        }
-      } catch (err) {
-        console.error('Failed to load user:', err);
-      }
-    }
+    import { setupNav } from '/js/nav.js';
 
     async function loadClubs() {
       const container = document.getElementById('clubsContainer');
@@ -157,7 +150,10 @@
 
           const joinCodeP = document.createElement('p');
           joinCodeP.className = 'meta';
-          joinCodeP.textContent = `Join code: ${club.joinCode}`;
+          const joinCodeChip = document.createElement('span');
+          joinCodeChip.className = 'chip';
+          joinCodeChip.textContent = `Join code: ${club.joinCode}`;
+          joinCodeP.appendChild(joinCodeChip);
           card.appendChild(joinCodeP);
 
           if (club.description) {
@@ -215,7 +211,7 @@
 
           // Add organizer form
           const addOrgForm = document.createElement('form');
-          addOrgForm.style.marginTop = 'var(--spacing-md)';
+          addOrgForm.className = 'organizer-form';
           const alertError = document.createElement('div');
           alertError.setAttribute('role', 'alert');
 
@@ -316,8 +312,16 @@
       }
     });
 
-    loadUser();
-    loadClubs();
+    async function initAdmin() {
+      const user = await setupNav();
+      if (!user) {
+        window.location.href = '/login';
+        return;
+      }
+      loadClubs();
+    }
+
+    initAdmin();
   </script>
 </body>
 </html>

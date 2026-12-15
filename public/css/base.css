@@ -302,3 +302,89 @@ body.app.narrow > :not(header):not(script) { max-width: 760px; }
   background: var(--color-danger-bg);
 }
 
+.brand {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-on-header);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.brand:hover {
+  color: var(--color-on-header);
+  text-decoration: none;
+}
+
+header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  align-items: center;
+}
+
+.header-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-lg);
+}
+
+header nav a {
+  color: var(--color-on-header);
+  text-decoration: none;
+  font-weight: 500;
+  padding: 0 var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  transition: background var(--transition);
+}
+
+header nav a:hover {
+  background: var(--color-header-hover);
+  color: var(--color-on-header);
+  text-decoration: none;
+}
+
+header nav a:active {
+  background: var(--color-header-active);
+}
+
+header nav a[aria-current="page"] {
+  background: var(--color-header-active);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.form-container {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-xl);
+  margin-bottom: var(--spacing-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.organizer-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
+}
+
+@media (min-width: 768px) {
+  .organizer-form {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  .organizer-form .form-group {
+    flex: 1;
+    margin-bottom: 0;
+  }
+}
+
+

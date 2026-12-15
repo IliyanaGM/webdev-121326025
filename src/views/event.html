@@ -67,10 +67,17 @@
 </head>
 <body class="app narrow">
   <header>
-    <h1>Club Events</h1>
+    <div class="header-left">
+      <a href="/events" class="brand">Club Events</a>
+      <nav aria-label="Main navigation">
+        <a href="/events">Events</a>
+        <a href="/events/new" id="newEventLink" style="display: none;">New event</a>
+        <a href="/admin" id="adminLink" style="display: none;">Admin</a>
+      </nav>
+    </div>
     <div>
       <span class="user-info" id="userName">Loading user...</span>
-      <button id="signOutBtn" style="margin-left: 1rem;">Sign out</button>
+      <button id="signOutBtn" style="margin-left: var(--spacing-sm);">Sign out</button>
     </div>
   </header>
 
@@ -81,20 +88,7 @@
 
   <script type="module">
     import { formatEventDate } from '/js/format.js';
-
-    async function loadUser() {
-      try {
-        const res = await fetch('/api/auth/me');
-        if (res.ok) {
-          const data = await res.json();
-          document.getElementById('userName').textContent = data.user.name || data.user.email;
-        } else {
-          document.getElementById('userName').textContent = '';
-        }
-      } catch (err) {
-        console.error('Failed to load user:', err);
-      }
-    }
+    import { setupNav } from '/js/nav.js';
 
     async function loadEvent() {
       const container = document.getElementById('eventContainer');
@@ -139,9 +133,9 @@
         const card = document.createElement('div');
         card.className = 'event-detail';
 
-        const h2 = document.createElement('h2');
-        h2.textContent = event.title;
-        card.appendChild(h2);
+        const h1 = document.createElement('h1');
+        h1.textContent = event.title;
+        card.appendChild(h1);
 
         const clubMeta = document.createElement('p');
         clubMeta.className = 'meta';
@@ -321,7 +315,7 @@
       }
     });
 
-    loadUser();
+    setupNav();
     loadEvent();
   </script>
 </body>

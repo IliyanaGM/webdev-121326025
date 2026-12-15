@@ -50,11 +50,29 @@
       margin-bottom: 0.5rem;
       font-weight: 500;
     }
+    .organizer-list,
+    .organizer-item {
+      width: 100%;
+    }
     .organizer-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding: 0.25rem 0;
+      gap: var(--spacing-sm);
+    }
+    .organizer-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .org-name {
+      display: block;
+    }
+    .org-email {
+      display: block;
+      font-size: var(--font-size-sm);
+      color: var(--color-muted);
+      overflow-wrap: anywhere;
     }
     [role="alert"] {
       color: var(--color-danger-text);
@@ -324,6 +342,7 @@
           card.appendChild(orgHeader);
 
           const orgList = document.createElement('div');
+          orgList.className = 'organizer-list';
           if (!club.organizers || club.organizers.length === 0) {
             const noOrg = document.createElement('p');
             noOrg.textContent = 'No organizers yet.';
@@ -332,13 +351,26 @@
             club.organizers.forEach(org => {
               const item = document.createElement('div');
               item.className = 'organizer-item';
-              const span = document.createElement('span');
-              span.textContent = `${org.name} — ${org.email}`;
-              item.appendChild(span);
+
+              const infoDiv = document.createElement('div');
+              infoDiv.className = 'organizer-info';
+
+              const nameSpan = document.createElement('span');
+              nameSpan.className = 'org-name';
+              nameSpan.textContent = org.name;
+
+              const emailSpan = document.createElement('span');
+              emailSpan.className = 'org-email';
+              emailSpan.textContent = org.email;
+
+              infoDiv.appendChild(nameSpan);
+              infoDiv.appendChild(emailSpan);
+              item.appendChild(infoDiv);
 
               const removeBtn = document.createElement('button');
               removeBtn.textContent = 'Remove';
               removeBtn.className = 'btn-danger-secondary';
+              removeBtn.setAttribute('aria-label', `Remove ${org.name}`);
               removeBtn.addEventListener('click', async () => {
                 try {
                   const delRes = await fetch(`/api/admin/clubs/${club.id}/organizers/${org.id}`, {

@@ -284,3 +284,20 @@ test("AC-44: description of 501 characters -> InvalidClubInput, clubs count unch
   const countAfter = await countClubs();
   assert.strictEqual(countAfter, countBefore);
 });
+
+test("AC-46: new clubs get different 8-character join codes and listClubs shows joinCode", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club1 = await serviceCreateClub(admin.id, { name: 'Club One' });
+  const club2 = await serviceCreateClub(admin.id, { name: 'Club Two' });
+
+  assert.match(club1.joinCode, /^[A-Z0-9]{8}$/);
+  assert.match(club2.joinCode, /^[A-Z0-9]{8}$/);
+  assert.notStrictEqual(club1.joinCode, club2.joinCode);
+
+  const clubs = await listClubs(admin.id);
+  const found1 = clubs.find(c => c.id === club1.id);
+  const found2 = clubs.find(c => c.id === club2.id);
+  assert.strictEqual(found1.joinCode, club1.joinCode);
+  assert.strictEqual(found2.joinCode, club2.joinCode);
+});

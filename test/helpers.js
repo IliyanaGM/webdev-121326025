@@ -7,7 +7,7 @@ export async function resetDatabase() {
   await runMigrations();
   const client = await pool.connect();
   try {
-    await client.query('TRUNCATE sign_ups, events, clubs, users, club_organizers, mcp_tokens RESTART IDENTITY CASCADE;');
+    await client.query('TRUNCATE sign_ups, events, clubs, users, club_organizers, club_members, mcp_tokens RESTART IDENTITY CASCADE;');
   } finally {
     client.release();
   }
@@ -18,6 +18,18 @@ export async function makeOrganizer(userId, clubId) {
   try {
     await client.query(
       'INSERT INTO club_organizers (club_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [clubId, userId]
+    );
+  } finally {
+    client.release();
+  }
+}
+
+export async function makeMember(userId, clubId) {
+  const client = await pool.connect();
+  try {
+    await client.query(
+      'INSERT INTO club_members (club_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
       [clubId, userId]
     );
   } finally {

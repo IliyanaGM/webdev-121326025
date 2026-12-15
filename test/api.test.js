@@ -1478,3 +1478,66 @@ test("AC-45: DELETE /api/events/:id", async () => {
   });
   assert.strictEqual(resGet.status, 404);
 });
+
+test('AC-47: POST /api/clubs/join (201, 404 InvalidJoinCode, 409 AlreadyMember, 401 no cookie)', async () => {
+  await resetDatabase();
+  const club = await createClub('Coding Club');
+  await pool.query("UPDATE clubs SET join_code = 'ABCD1234' WHERE id = $1", [club.id]);
+  const user = await createUser('user@example.com', 'member', 'Password123!');
+  const cookie = await signIn(baseUrl, 'user@example.com', 'Password123!');
+
+  // No cookie 401
+  const resNoCookie = await fetch(`${baseUrl}/api/clubs/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: 'ABCD1234' })
+  });
+  assert.strictEqual(resNoCookie.status, 401);
+
+  // Unknown code 404 InvalidJoinCode
+  const resUnknown = await fetch(`${baseUrl}/api/clubs/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ code: 'UNKNOWN99' })
+  });
+  assert.strictEqual(resUnknown.status, 404);
+  const dataUnknown = await resUnknown.json();
+  assert.strictEqual(dataUnknown.error, 'InvalidJoinCode');
+
+  // Success 201 with trimmed lowercase code
+  const resSuccess = await fetch(`${baseUrl}/api/clubs/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ code: '  abcd1234 ' })
+  });
+  assert.strictEqual(resSuccess.status, 201);
+  const dataSuccess = await resSuccess.json();
+  assert.strictEqual(dataSuccess.name, 'Coding Club');
+
+  // Joining twice 409 AlreadyMember
+  const resTwice = await fetch(`${baseUrl}/api/clubs/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ code: 'ABCD1234' })
+  });
+  assert.strictEqual(resTwice.status, 409);
+  const dataTwice = await resTwice.json();
+  assert.strictEqual(dataTwice.error, 'AlreadyMember');
+});
+
+test('AC-48: sign-up by a non-member answers 403 NotClubMember', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+  await createUser('user@example.com', 'member', 'Password123!');
+  const cookie = await signIn(baseUrl, 'user@example.com', 'Password123!');
+
+  const res = await fetch(`${baseUrl}/api/events/${event.id}/sign-ups`, {
+    method: 'POST',
+    headers: { Cookie: cookie }
+  });
+
+  assert.strictEqual(res.status, 403);
+  const data = await res.json();
+  assert.strictEqual(data.error, 'NotClubMember');
+});

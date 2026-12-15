@@ -305,3 +305,14 @@ test('AC-45: deleting a past event gives EventInPast and event row stays', async
   await rejectsWith(() => deleteEvent(org1.id, event.id), 'EventInPast');
   assert.ok(await readEvent(event.id));
 });
+
+test("AC-46: getEvent gives joinCode to an organizer of the club and not to a member", async () => {
+  const { club1, org1, member } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 10 });
+
+  const orgEventResult = await getEvent(org1.id, event.id);
+  assert.match(orgEventResult.event.joinCode, /^[A-Z0-9]{8}$/);
+
+  const memberEventResult = await getEvent(member.id, event.id);
+  assert.strictEqual(memberEventResult.event.joinCode, undefined);
+});

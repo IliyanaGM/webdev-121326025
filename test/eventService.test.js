@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
-import { resetDatabase, createUser, createClub, createEvent, closePool, makeOrganizer } from './helpers.js';
+import { resetDatabase, createUser, createClub, createEvent, closePool, makeOrganizer, makeMember } from './helpers.js';
 import * as eventService from '../src/services/eventService.js';
 import {
   EventNotFound,
@@ -10,7 +10,8 @@ import {
   AlreadySignedUp,
   SignUpNotFound,
   NotOwner,
-  InvalidEventInput
+  InvalidEventInput,
+  NotClubMember
 } from '../src/services/errors.js';
 
 test.before(async () => {
@@ -264,4 +265,58 @@ test('getUpcomingEvents returns isOrganizer true for organizer and false for mem
 
   assert.strictEqual(orgEv.isOrganizer, true);
   assert.strictEqual(memEv.isOrganizer, false);
+});
+
+test('AC-48: a user who is not a member gets NotClubMember and no sign-up row', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+  const user = await createUser('member@example.com', 'member');
+
+  await assert.rejects(
+    async () => {
+      await eventService.signUpForEvent(user.id, event.id);
+    },
+    NotClubMember
+  );
+
+  const res = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, user.id]);
+  assert.strictEqual(res.rows.length, 0);
+});
+
+test('AC-48: after makeMember the same user can sign up', async () => {
+  await resetDatabase();
+  const club = await createClub();
+  const event = await createEvent(club.id, { daysFromNow: 5, capacity: 5 });
+  const user = await createUser('member@example.com', 'member');
+  await makeMember(user.id, club.id);
+
+  const signUp = await eventService.signUpForEvent(user.id, event.id);
+  assert.ok(signUp);
+
+  const res = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1 AND user_id = $2', [event.id, user.id]);
+  assert.strictEqual(res.rows.length, 1);
+});
+
+test('AC-48: getUpcomingEvents returns isMember true for my clubs and false for others', async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const club2 = await createClub('Club Two');
+  const event1 = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+  const event2 = await createEvent(club2.id, { daysFromNow: 5, capacity: 5 });
+
+  const user = await createUser('user@example.com', 'member');
+  const org2 = await createUser('org2@example.com', 'organizer');
+  await makeOrganizer(org2.id, club2.id);
+  await makeMember(user.id, club1.id);
+
+  const userEvents = await eventService.getUpcomingEvents(user.id);
+  const ev1 = userEvents.find(e => e.id === event1.id);
+  const ev2 = userEvents.find(e => e.id === event2.id);
+  assert.strictEqual(ev1.isMember, true);
+  assert.strictEqual(ev2.isMember, false);
+
+  const org2Events = await eventService.getUpcomingEvents(org2.id);
+  const org2Ev2 = org2Events.find(e => e.id === event2.id);
+  assert.strictEqual(org2Ev2.isMember, true);
 });

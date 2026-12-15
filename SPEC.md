@@ -19,7 +19,6 @@ Club events.
 - No email confirmations or reminders: members see their sign-ups on the site.
 - No recurring events: each event is created on its own, with one date and time.
 - No comments, chat or messages between members.
-- No club membership yet: any registered user can sign up for any upcoming event. Possible next step: each club gets a join code; a member enters the code to join, and only members see and sign up for that club's events.
 
 ## Constraints
 - Node with Express, PostgreSQL, plain HTML, CSS and JavaScript in the UI.
@@ -145,6 +144,11 @@ Where the code does not match the layers
 ### Slice 9: delete an event
 - [AC-45] An organizer of the event's club can delete an upcoming event: DELETE /api/events/:id answers 204 and the event and its sign-ups are gone. A member or an organizer of another club gets 403 NotClubOrganizer, an unknown id or "abc" gets 404 EventNotFound, a past event gets 409 EventInPast, a visitor gets 401; in every refused case nothing changes.
 
+### Slice 10: club membership
+- [AC-46] Every club has a join code of 8 letters and digits, unique; the administrator sees it on /admin and an organizer of the club sees it on the event page; a member who does not organize the club never gets the code from the API.
+- [AC-47] A signed-in user who enters a join code on /events becomes a member of that club: POST /api/clubs/join with { code } answers 201 with the club; the code is trimmed and not case-sensitive; an unknown code gets 404 InvalidJoinCode, joining the same club twice gets 409 AlreadyMember, a visitor gets 401; nothing changes when refused.
+- [AC-48] Only members of the event's club can sign up: anyone else gets 403 NotClubMember and no sign-up row; an organizer of a club counts as its member (the AC-36 rule still applies to their own club). On /events an event of a club I am not in shows "Join the club to sign up" instead of the Sign up button.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -194,6 +198,9 @@ Where the code does not match the layers
 | AC-43 | test/filter.test.js (5 tests "AC-43: filterEvents …"); checked in the browser as a member (filter, empty text, mode kept after Sign up / Cancel) |
 | AC-44 | test/adminService.test.js (3 tests "AC-44: …"); test/api.test.js "AC-44: admin creates a club with a description"; test/organizerService.test.js "AC-44: getEvent returns the club name and description"; checked in the browser on /admin and an event page |
 | AC-45 | test/organizerService.test.js (4 tests "AC-45: …"); test/api.test.js "AC-45: DELETE /api/events/:id"; checked in the browser as an organizer (confirm, Cancel keeps the event, OK goes to /events) and as a member (no button) |
+| AC-46 | to do |
+| AC-47 | to do |
+| AC-48 | to do |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

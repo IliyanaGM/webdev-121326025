@@ -2,7 +2,7 @@ import test, { after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
 import { resetDatabase, createUser, createClub, makeOrganizer, closePool } from './helpers.js';
-import { listClubs, createClub as serviceCreateClub, addOrganizer, removeOrganizer } from '../src/services/adminService.js';
+import { listClubs, createClub as serviceCreateClub, updateClub, addOrganizer, removeOrganizer } from '../src/services/adminService.js';
 import { createEvent as serviceCreateEvent } from '../src/services/eventService.js';
 
 after(async () => { await closePool(); });
@@ -300,4 +300,118 @@ test("AC-46: new clubs get different 8-character join codes and listClubs shows 
   const found2 = clubs.find(c => c.id === club2.id);
   assert.strictEqual(found1.joinCode, club1.joinCode);
   assert.strictEqual(found2.joinCode, club2.joinCode);
+});
+
+test("AC-50: updateClub by admin updates name and description successfully", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Old Name', description: 'Old Desc' });
+  const updated = await updateClub(admin.id, club.id, { name: 'New Name', description: 'New Desc' });
+  assert.strictEqual(updated.id, club.id);
+  assert.strictEqual(updated.name, 'New Name');
+  assert.strictEqual(updated.description, 'New Desc');
+});
+
+test("AC-50: keeping the same name and changing only the description works", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Chess Club', description: 'Old Desc' });
+  const updated = await updateClub(admin.id, club.id, { name: 'Chess Club', description: 'Updated Desc' });
+  assert.strictEqual(updated.name, 'Chess Club');
+  assert.strictEqual(updated.description, 'Updated Desc');
+});
+
+test("AC-50: updateClub keeps the join code", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One' });
+  const originalJoinCode = club.joinCode;
+  const updated = await updateClub(admin.id, club.id, { name: 'Club Two', description: 'New Desc' });
+  assert.strictEqual(updated.joinCode, originalJoinCode);
+});
+
+test("AC-50: updateClub trims name and description", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One' });
+  const updated = await updateClub(admin.id, club.id, { name: '  Trimmed Name  ', description: '  Trimmed Desc  ' });
+  assert.strictEqual(updated.name, 'Trimmed Name');
+  assert.strictEqual(updated.description, 'Trimmed Desc');
+});
+
+test("AC-50: updateClub with empty name throws InvalidClubInput", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One' });
+  await rejectsWith(async () => {
+    await updateClub(admin.id, club.id, { name: '', description: 'Desc' });
+  }, 'InvalidClubInput');
+  await rejectsWith(async () => {
+    await updateClub(admin.id, club.id, { name: '   ', description: 'Desc' });
+  }, 'InvalidClubInput');
+});
+
+test("AC-50: updateClub with description over 500 characters throws InvalidClubInput", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One' });
+  await rejectsWith(async () => {
+    await updateClub(admin.id, club.id, { name: 'Club One', description: 'a'.repeat(501) });
+  }, 'InvalidClubInput');
+});
+
+test("AC-50: updateClub with duplicate name throws ClubNameTaken", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  await serviceCreateClub(admin.id, { name: 'Club A' });
+  const clubB = await serviceCreateClub(admin.id, { name: 'Club B' });
+  await rejectsWith(async () => {
+    await updateClub(admin.id, clubB.id, { name: 'Club A', description: 'Desc' });
+  }, 'ClubNameTaken');
+});
+
+test("AC-50: updateClub with unknown or invalid club id throws ClubNotFound", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  await rejectsWith(async () => {
+    await updateClub(admin.id, 999999, { name: 'Name', description: 'Desc' });
+  }, 'ClubNotFound');
+  await rejectsWith(async () => {
+    await updateClub(admin.id, 'abc', { name: 'Name', description: 'Desc' });
+  }, 'ClubNotFound');
+});
+
+test("AC-50: updateClub by non-admin throws NotAdmin", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const member = await createUser('member@example.com', 'member');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One' });
+  await rejectsWith(async () => {
+    await updateClub(member.id, club.id, { name: 'New Name', description: 'Desc' });
+  }, 'NotAdmin');
+});
+
+test("AC-50: updateClub rethrows non-23505 database errors", async () => {
+  await resetDatabase();
+  const admin = await createUser('admin@example.com', 'admin');
+  const club = await serviceCreateClub(admin.id, { name: 'Club One' });
+  const originalQuery = pool.query;
+  mock.method(pool, 'query', async (sql, params) => {
+    if (typeof sql === 'string' && sql.includes('UPDATE clubs')) {
+      const err = new Error('Database error');
+      err.code = 'XX000';
+      throw err;
+    }
+    return originalQuery.call(pool, sql, params);
+  });
+  try {
+    await assert.rejects(
+      async () => {
+        await updateClub(admin.id, club.id, { name: 'New Name', description: 'Desc' });
+      },
+      (err) => err.code === 'XX000'
+    );
+  } finally {
+    mock.restoreAll();
+  }
 });

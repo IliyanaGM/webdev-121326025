@@ -1554,3 +1554,141 @@ test('AC-48: sign-up by a non-member answers 403 NotClubMember', async () => {
   const data = await res.json();
   assert.strictEqual(data.error, 'NotClubMember');
 });
+
+test('AC-50: admin updates a club via PATCH /api/admin/clubs/:id answers 200 with updated club', async () => {
+  const { cookie } = await adminSetup();
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Original Club', description: 'Original Desc' })
+  });
+  const created = await resCreate.json();
+
+  const resUpdate = await fetch(`${baseUrl}/api/admin/clubs/${created.id}`, {
+    method: 'PATCH',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Updated Club', description: 'Updated Desc' })
+  });
+  assert.strictEqual(resUpdate.status, 200);
+  const updated = await resUpdate.json();
+  assert.strictEqual(updated.name, 'Updated Club');
+  assert.strictEqual(updated.description, 'Updated Desc');
+  assert.strictEqual(updated.joinCode, created.joinCode);
+});
+
+test('AC-50: admin updating club with duplicate name answers 409', async () => {
+  const { cookie } = await adminSetup();
+  await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Club A' })
+  });
+  const resCreateB = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Club B' })
+  });
+  const clubB = await resCreateB.json();
+
+  const resUpdate = await fetch(`${baseUrl}/api/admin/clubs/${clubB.id}`, {
+    method: 'PATCH',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Club A', description: 'Desc' })
+  });
+  assert.strictEqual(resUpdate.status, 409);
+  const data = await resUpdate.json();
+  assert.strictEqual(data.error, 'ClubNameTaken');
+});
+
+test('AC-50: admin updating unknown club answers 404', async () => {
+  const { cookie } = await adminSetup();
+  const resUpdate = await fetch(`${baseUrl}/api/admin/clubs/999999`, {
+    method: 'PATCH',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Name', description: 'Desc' })
+  });
+  assert.strictEqual(resUpdate.status, 404);
+  const data = await resUpdate.json();
+  assert.strictEqual(data.error, 'ClubNotFound');
+});
+
+test('AC-50: admin updating club with empty name answers 422', async () => {
+  const { cookie } = await adminSetup();
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Club A' })
+  });
+  const club = await resCreate.json();
+
+  const resUpdate = await fetch(`${baseUrl}/api/admin/clubs/${club.id}`, {
+    method: 'PATCH',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: '', description: 'Desc' })
+  });
+  assert.strictEqual(resUpdate.status, 422);
+  const data = await resUpdate.json();
+  assert.strictEqual(data.error, 'InvalidClubInput');
+});
+
+test('AC-50: admin updating club with description over 500 characters answers 422', async () => {
+  const { cookie } = await adminSetup();
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Club A' })
+  });
+  const club = await resCreate.json();
+
+  const resUpdate = await fetch(`${baseUrl}/api/admin/clubs/${club.id}`, {
+    method: 'PATCH',
+    headers: { 'Cookie': cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Club A', description: 'a'.repeat(501) })
+  });
+  assert.strictEqual(resUpdate.status, 422);
+  const data = await resUpdate.json();
+  assert.strictEqual(data.error, 'InvalidClubInput');
+});
+
+test('AC-50: member gets 403 on PATCH /api/admin/clubs/:id', async () => {
+  await resetDatabase();
+  await createUser('admin@example.com', 'admin', 'Password123!');
+  const adminCookie = await signIn(baseUrl, 'admin@example.com', 'Password123!');
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': adminCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Club A' })
+  });
+  const club = await resCreate.json();
+
+  await createUser('user@example.com', 'member', 'Password123!');
+  const memberCookie = await signIn(baseUrl, 'user@example.com', 'Password123!');
+
+  const resUpdate = await fetch(`${baseUrl}/api/admin/clubs/${club.id}`, {
+    method: 'PATCH',
+    headers: { 'Cookie': memberCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'New Name', description: 'Desc' })
+  });
+  assert.strictEqual(resUpdate.status, 403);
+  const data = await resUpdate.json();
+  assert.strictEqual(data.error, 'NotAdmin');
+});
+
+test('AC-50: visitor gets 401 on PATCH /api/admin/clubs/:id', async () => {
+  await resetDatabase();
+  await createUser('admin@example.com', 'admin', 'Password123!');
+  const adminCookie = await signIn(baseUrl, 'admin@example.com', 'Password123!');
+  const resCreate = await fetch(`${baseUrl}/api/admin/clubs`, {
+    method: 'POST',
+    headers: { 'Cookie': adminCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Club A' })
+  });
+  const club = await resCreate.json();
+
+  const resUpdate = await fetch(`${baseUrl}/api/admin/clubs/${club.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'New Name', description: 'Desc' })
+  });
+  assert.strictEqual(resUpdate.status, 401);
+});

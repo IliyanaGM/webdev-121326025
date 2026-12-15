@@ -1438,3 +1438,43 @@ test("AC-44: admin creates a club with a description", async () => {
   const listData = await resList.json();
   assert.strictEqual(listData.clubs[0].description, 'Weekly games');
 });
+
+test("AC-45: DELETE /api/events/:id", async () => {
+  await resetDatabase();
+  const club1 = await createClub('Club One');
+  const org1User = await createUser('org1@example.com', 'organizer', 'Password123!');
+  const memberUser = await createUser('member@example.com', 'member', 'Password123!');
+  await makeOrganizer(org1User.id, club1.id);
+  const cookieOrg1 = await signIn(baseUrl, 'org1@example.com', 'Password123!');
+  const cookieMember = await signIn(baseUrl, 'member@example.com', 'Password123!');
+
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+
+  // Member 403 NotClubOrganizer
+  const resMember = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookieMember }
+  });
+  assert.strictEqual(resMember.status, 403);
+  const dataMember = await resMember.json();
+  assert.strictEqual(dataMember.error, 'NotClubOrganizer');
+
+  // No cookie 401
+  const resNoCookie = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'DELETE'
+  });
+  assert.strictEqual(resNoCookie.status, 401);
+
+  // Organizer 204
+  const resOrg = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookieOrg1 }
+  });
+  assert.strictEqual(resOrg.status, 204);
+
+  // Then GET /api/events/:id 404
+  const resGet = await fetch(`${baseUrl}/api/events/${event.id}`, {
+    headers: { Cookie: cookieOrg1 }
+  });
+  assert.strictEqual(resGet.status, 404);
+});

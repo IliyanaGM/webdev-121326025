@@ -2,7 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert';
 import pool from '../src/data/db.js';
 import { resetDatabase, createUser, createClub, createEvent, makeOrganizer, closePool } from './helpers.js';
-import { createEvent as serviceCreateEvent, updateEvent, listSignUpsForEvent } from '../src/services/eventService.js';
+import { createEvent as serviceCreateEvent, updateEvent, listSignUpsForEvent, deleteEvent } from '../src/services/eventService.js';
 
 after(async () => { await closePool(); });
 
@@ -272,4 +272,36 @@ test('AC-12: suggestEventDescription by the organizer, with a fake client, retur
     notes: 'Notes'
   }, { client: fakeClient });
   assert.deepStrictEqual(result, { suggestion: 'Organized event suggestion text.' });
+});
+
+test('AC-45: organizer deletes an upcoming event, event row and sign-up rows are gone', async () => {
+  const { club1, org1, member } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+  await signUp(event.id, member.id);
+  await deleteEvent(org1.id, event.id);
+  assert.strictEqual(await readEvent(event.id), undefined);
+  const signUps = await pool.query('SELECT * FROM sign_ups WHERE event_id = $1', [event.id]);
+  assert.strictEqual(signUps.rows.length, 0);
+});
+
+test('AC-45: member or organizer of another club cannot delete an event, throws NotClubOrganizer and event row stays', async () => {
+  const { club1, org1, org2, member } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: 5, capacity: 5 });
+  await rejectsWith(() => deleteEvent(member.id, event.id), 'NotClubOrganizer');
+  await rejectsWith(() => deleteEvent(org2.id, event.id), 'NotClubOrganizer');
+  assert.ok(await readEvent(event.id));
+});
+
+test('AC-45: non-existent id 999999 or "abc" gives EventNotFound', async () => {
+  const { org1 } = await setup();
+  for (const id of [999999, 'abc']) {
+    await rejectsWith(() => deleteEvent(org1.id, id), 'EventNotFound');
+  }
+});
+
+test('AC-45: deleting a past event gives EventInPast and event row stays', async () => {
+  const { club1, org1 } = await setup();
+  const event = await createEvent(club1.id, { daysFromNow: -2, capacity: 5 });
+  await rejectsWith(() => deleteEvent(org1.id, event.id), 'EventInPast');
+  assert.ok(await readEvent(event.id));
 });

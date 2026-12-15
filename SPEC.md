@@ -142,6 +142,13 @@ Where the code does not match the layers
 ### Slice 8: club description
 - [AC-44] An administrator can give a club an optional description (trimmed, at most 500 characters); it is shown on /admin and on the event page. A longer description gets 422 InvalidClubInput and no club is created.
 
+### Slice 9: delete an event
+- [AC-45] An organizer of the event's club can delete an upcoming event:
+DELETE /api/events/:id answers 204 and the event and its sign-ups are gone.
+A member or an organizer of another club gets 403 NotClubOrganizer, an
+unknown id or "abc" gets 404 EventNotFound, a past event gets 409
+EventInPast, a visitor gets 401; in every refused case nothing changes.
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -190,6 +197,7 @@ Where the code does not match the layers
 | AC-42 | test/adminService.test.js "AC-42: a member and an organizer calling each of the four functions -> NotAdmin; nothing changes"; test/api.test.js "AC-42: member gets 403 and visitor 401 on all admin routes" and "AC-42: /api/auth/me tells the page the user is an admin" |
 | AC-43 | test/filter.test.js (5 tests "AC-43: filterEvents …"); checked in the browser as a member (filter, empty text, mode kept after Sign up / Cancel) |
 | AC-44 | test/adminService.test.js (3 tests "AC-44: …"); test/api.test.js "AC-44: admin creates a club with a description"; test/organizerService.test.js "AC-44: getEvent returns the club name and description"; checked in the browser on /admin and an event page |
+| AC-45 | to do |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

@@ -233,6 +233,7 @@ export async function getUpcomingEvents(userId = null) {
       return {
         id: row.id,
         title: row.title,
+        clubName: row.club_name,
         date: row.event_date,
         place: row.place,
         freePlaces,

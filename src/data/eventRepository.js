@@ -21,6 +21,7 @@ export async function findUpcomingEventsWithUserSignUps(userId, client = pool) {
       e.place,
       e.capacity,
       e.club_id,
+      c.name AS club_name,
       COUNT(s.id) AS sign_ups_count,
       (SELECT su.id FROM sign_ups su WHERE su.event_id = e.id AND su.user_id = $1) AS my_sign_up_id,
       EXISTS (
@@ -35,9 +36,10 @@ export async function findUpcomingEventsWithUserSignUps(userId, client = pool) {
         WHERE co.club_id = e.club_id AND co.user_id = $1
       ) AS is_member
     FROM events e
+    JOIN clubs c ON c.id = e.club_id
     LEFT JOIN sign_ups s ON e.id = s.event_id
     WHERE e.event_date > NOW()
-    GROUP BY e.id
+    GROUP BY e.id, c.id
     ORDER BY e.event_date ASC;
   `;
   const result = await client.query(query, [userId]);

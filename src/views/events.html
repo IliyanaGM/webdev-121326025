@@ -52,6 +52,39 @@
       outline: 3px solid var(--color-focus);
       outline-offset: 2px;
     }
+    .layout-container {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-lg);
+    }
+    .join-box {
+      background: var(--color-chip-bg);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-sm);
+    }
+    .club-chip {
+      margin-bottom: var(--spacing-sm);
+    }
+    @media (min-width: 1100px) {
+      .layout-container {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        align-items: start;
+      }
+      #sidePanel {
+        position: sticky;
+        top: var(--spacing-md);
+      }
+    }
+    @media (min-width: 768px) {
+      #eventsColumn .card-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
   </style>
 </head>
 <body class="app">
@@ -69,25 +102,33 @@
 
   <main>
     <div id="errorContainer"></div>
-    <div id="joinClubContainer" style="display: none; margin-bottom: var(--spacing-md);">
-      <form id="joinClubForm" style="background: var(--color-card-bg); padding: var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: var(--spacing-sm); max-width: 400px;">
-        <h3 style="margin-top: 0; font-size: 1rem;">Join a club</h3>
-        <div>
-          <label for="joinCode">Club join code</label>
-          <input type="text" id="joinCode" autocomplete="off" required>
-        </div>
-        <button type="submit" class="btn" style="align-self: flex-start;">Join</button>
-        <div role="status" id="joinStatus" style="font-size: var(--font-size-sm); color: var(--color-success-text);"></div>
-        <div role="alert" id="joinError" style="font-size: var(--font-size-sm); color: var(--color-danger-text);"></div>
-      </form>
-    </div>
     <div id="filterGroupContainer" style="display: none; margin-bottom: var(--spacing-md);">
       <div role="group" aria-label="Show" style="display: flex; gap: var(--spacing-sm);">
         <button type="button" id="filterAllBtn" class="filter-toggle-btn" aria-pressed="true">All events</button>
+        <button type="button" id="filterClubsBtn" class="filter-toggle-btn" aria-pressed="false">My clubs</button>
         <button type="button" id="filterMineBtn" class="filter-toggle-btn" aria-pressed="false">My sign-ups</button>
       </div>
     </div>
-    <div id="eventsContainer" class="state-message">Loading events...</div>
+    <div class="layout-container">
+      <section id="eventsColumn">
+        <div id="eventsContainer" class="state-message">Loading events...</div>
+      </section>
+      <aside id="sidePanel" style="display: none;">
+        <div id="joinClubContainer">
+          <form id="joinClubForm" class="join-box">
+            <h3 style="margin-top: 0; font-size: 1rem;">🔑 Join a club</h3>
+            <p class="hint" id="joinHint">Ask an organizer of the club for its code.</p>
+            <div>
+              <label for="joinCode">Club join code</label>
+              <input type="text" id="joinCode" autocomplete="off" required aria-describedby="joinHint">
+            </div>
+            <button type="submit" class="btn" style="align-self: flex-start;">Join</button>
+            <div role="status" id="joinStatus" style="font-size: var(--font-size-sm); color: var(--color-success-text);"></div>
+            <div role="alert" id="joinError" style="font-size: var(--font-size-sm); color: var(--color-danger-text);"></div>
+          </form>
+        </div>
+      </aside>
+    </div>
   </main>
 
   <script type="module">
@@ -98,12 +139,23 @@
     let lastEvents = [];
 
     const filterAllBtn = document.getElementById('filterAllBtn');
+    const filterClubsBtn = document.getElementById('filterClubsBtn');
     const filterMineBtn = document.getElementById('filterMineBtn');
     const filterGroupContainer = document.getElementById('filterGroupContainer');
+    const sidePanel = document.getElementById('sidePanel');
 
     filterAllBtn.addEventListener('click', () => {
       currentMode = 'all';
       filterAllBtn.setAttribute('aria-pressed', 'true');
+      filterClubsBtn.setAttribute('aria-pressed', 'false');
+      filterMineBtn.setAttribute('aria-pressed', 'false');
+      renderEvents();
+    });
+
+    filterClubsBtn.addEventListener('click', () => {
+      currentMode = 'mine-clubs';
+      filterAllBtn.setAttribute('aria-pressed', 'false');
+      filterClubsBtn.setAttribute('aria-pressed', 'true');
       filterMineBtn.setAttribute('aria-pressed', 'false');
       renderEvents();
     });
@@ -111,6 +163,7 @@
     filterMineBtn.addEventListener('click', () => {
       currentMode = 'mine';
       filterAllBtn.setAttribute('aria-pressed', 'false');
+      filterClubsBtn.setAttribute('aria-pressed', 'false');
       filterMineBtn.setAttribute('aria-pressed', 'true');
       renderEvents();
     });
@@ -147,7 +200,9 @@
         container.className = 'state-message';
         container.textContent = currentMode === 'mine'
           ? 'You are not signed up for any upcoming event.'
-          : 'No upcoming events yet. Check back soon.';
+          : currentMode === 'mine-clubs'
+            ? 'You are not a member of any club yet. Use a join code to join one.'
+            : 'No upcoming events yet. Check back soon.';
         return;
       }
 
@@ -165,6 +220,11 @@
         titleLink.textContent = event.title;
         h3.appendChild(titleLink);
         card.appendChild(h3);
+
+        const clubChip = document.createElement('span');
+        clubChip.className = 'chip club-chip';
+        clubChip.textContent = event.clubName;
+        card.appendChild(clubChip);
 
         const meta = document.createElement('div');
         meta.className = 'meta';
@@ -275,7 +335,6 @@
     }
 
     const joinClubForm = document.getElementById('joinClubForm');
-    const joinClubContainer = document.getElementById('joinClubContainer');
     const joinCodeInput = document.getElementById('joinCode');
     const joinStatus = document.getElementById('joinStatus');
     const joinError = document.getElementById('joinError');
@@ -329,7 +388,7 @@
 
         const data = await res.json();
         lastEvents = data.events;
-        joinClubContainer.style.display = 'block';
+        sidePanel.style.display = 'block';
         filterGroupContainer.style.display = 'block';
 
         renderEvents();

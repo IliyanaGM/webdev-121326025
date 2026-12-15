@@ -136,6 +136,9 @@ Where the code does not match the layers
 - [AC-41] An administrator who removes an organizer from a club no longer sees them listed; the row is gone from `club_organizers`, and that user gets `403` when creating an event for the club.
 - [AC-42] A member or an organizer who sends `GET /api/admin/clubs`, `POST /api/admin/clubs`, `POST /api/admin/clubs/:id/organizers` or `DELETE /api/admin/clubs/:id/organizers/:userId` gets `403`, and a visitor who is not signed in gets `401`; nothing changes.
 
+### Slice 7: my sign-ups
+- [AC-43] On /events a signed-in user can switch between "All events" and "My sign-ups"; "My sign-ups" shows only the events they are signed up for (mySignUpId is not null), and an empty list says "You are not signed up for any upcoming event."
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -182,6 +185,7 @@ Where the code does not match the layers
 | AC-40 | test/adminService.test.js "AC-40: unknown e-mail -> UserNotFound, same person twice -> AlreadyOrganizer, club id 999999 and 'abc' -> ClubNotFound; club_organizers count unchanged" and "AC-40: addOrganizer without an e-mail is refused"; test/api.test.js "AC-40: unknown e-mail, second add and unknown club are refused" |
 | AC-41 | test/adminService.test.js "AC-41: removeOrganizer -> row gone, not listed, and createEvent by that user now throws NotClubOrganizer; removing someone who is not an organizer -> OrganizerNotFound"; test/api.test.js "AC-41: admin removes an organizer" |
 | AC-42 | test/adminService.test.js "AC-42: a member and an organizer calling each of the four functions -> NotAdmin; nothing changes"; test/api.test.js "AC-42: member gets 403 and visitor 401 on all admin routes" and "AC-42: /api/auth/me tells the page the user is an admin" |
+| AC-43 | to do |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

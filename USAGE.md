@@ -91,8 +91,11 @@ One row per agent session. In Gemini CLI, type `/stats` before you quit and copy
 | 2026-12-16 | Gemini CLI | 127 280 | 1 081 | | $0.04 |
 | 2026-12-16 | Gemini CLI | 156 675 | 1 196 | | $0.05 |
 | 2026-12-16 | Gemini CLI | 63 452 | 853 | | $0.02 |
+| 2026-12-16 | Gemini CLI | 549 057 | 1 267 | | $0.17 |
+| 2026-12-16 | Gemini CLI | 422 358 | 1 435 | | $0.13 |
 
 Prices: Google Gemini API price list (ai.google.dev/gemini-api/docs/pricing), checked 2026-11-06, per 1M tokens: gemini-3.8-flash $0.75 input / $3.75 output, gemini-3.5-flash-lite $0.30 input / $2.50 output; gemini-3-flash-preview $0.50 input / $3.00 output (checked 2026-12-01). All input tokens are counted at the standard rate, without the cached-input discount.
 The three n/a rows are sessions stopped before `/stats` could be recorded. AI Studio's usage page counts by UTC-8 day and only successful requests, so it cannot recover them per session.
 
 Exercise 4 (4–15 December): rows from the 2 017 931 row on. Two sessions used gemini-3-flash-preview: the 2026-12-14 $0.04 row (priced at $0.50 / $3.00) and a few requests inside the 2026-12-15 $1.73 row; every other row is gemini-3.5-flash-lite. Several sessions also had requests that failed with 0 tokens (preview models busy, "Incomplete JSON segment"); they cost nothing and are not counted. From 2026-12-14 evening the key is on the paid tier (prepaid credits), because the free tier's 250k input tokens per minute stopped long sessions.
+The two rows after them are the review passes of my partner's project (Pass A, Pass B); Pass A included one gemini-3.8-flash request (12 001 input tokens, priced at $0.75 / $3.75).

@@ -29,6 +29,10 @@ function isValidPositiveInteger(id) {
   return false;
 }
 
+function isTooLong(value, max) {
+  return typeof value === 'string' && value.length > max;
+}
+
 function validateEventInput(data) {
   if (!data || typeof data !== 'object') {
     throw new InvalidEventInput();
@@ -295,6 +299,9 @@ export async function suggestEventDescription(userId, data, options = {}) {
   const isOrg = await isOrganizerOfClub(userId, data.clubId);
   if (!isOrg) {
     throw new NotClubOrganizer();
+  }
+  if (isTooLong(data.title, 200) || isTooLong(data.place, 200) || isTooLong(data.notes, 1000)) {
+    throw new InvalidEventInput();
   }
   const { title, eventDate, place, notes } = data;
   return await suggestDescription({ title, eventDate, place, notes }, options);

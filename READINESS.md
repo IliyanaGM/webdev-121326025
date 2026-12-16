@@ -100,16 +100,19 @@ How I checked: Lighthouse (Edge DevTools, "Network dependency tree" and "Layout 
 
 ## Known gaps, ranked by risk
 
-1. **No limit on sign-in attempts.** Someone can try many passwords for one e-mail. Next step: a rate limit on `POST /api/auth/login`.
-2. **No password reset.** A user who forgets the password cannot get back in without the administrator deleting the account in the database (this happened to me on 15 December).
-3. **The free Render plan sleeps.** The first request after 15 minutes without traffic takes up to about a minute. Before the defense I open the site a few minutes early.
-4. **No CSRF token.** Requests that change data rely on `SameSite=Lax` cookies and JSON bodies; old browsers without SameSite support are not protected.
-5. **A join code cannot be changed.** If a code leaks, anyone can join that club; the administrator cannot make a new one.
-6. **No club deletion and no profile page.** "My sign-ups" and "My clubs" cover what a profile would show; deleting a club is not built.
-7. **The model's text is not checked beyond length.** It only fills a field the organizer reads and edits before saving.
-8. **Small UI gaps:** on a narrow phone the theme button wraps to its own line in the header; `.brand` is defined twice in `base.css`.
+Fixed after my partner's review (16 December), each with a failing test committed first: a limit of 10 failed sign-ins per 15 minutes per address (R7), the same sign-in time for unknown e-mails (R8), security headers with helmet (R9), a limit of 10 model suggestions per 15 minutes per user (R4), a length limit on text sent to the model (R5) and a 72-byte maximum for passwords (R11).
 
-How I checked: going through SPEC.md Non-goals, the admin and member flows on the live site, and the exercise 4 notes in AGENT_LOG.md.
+What remains are limits I accept for this version, each with why it is acceptable now and the next step:
+
+1. **Password reset is not built.** Members with a Google account can always sign in with Google; for the others the administrator helps. Next: a reset link by e-mail, which needs an e-mail provider.
+2. **No separate CSRF token.** Every request that changes data needs the session cookie (SameSite=Lax) and a JSON body, so another site's form cannot trigger it in any current browser. Next: a token if older browsers had to be supported.
+3. **A club's join code is fixed once created.** It is random (8 characters, about 4 billion possibilities) and only the club's organizers and the administrator see it. Next: a "new code" button for the administrator.
+4. **MCP tokens do not expire.** The MCP server is not on the internet, its tools only read, and only the token's SHA-256 hash is stored. Next: an expiry date and a revoke command.
+5. **The free Render plan sleeps** after 15 minutes without traffic, so the first request takes up to about a minute. Before the defense I open the site a few minutes early.
+6. **The rate limits are counted in memory.** Correct for the single instance the app runs on; with several instances they would move to the database.
+7. **Not in this version:** deleting a club and a profile page. "My sign-ups" and "My clubs" show what a profile would.
+
+How I checked: going through SPEC.md Non-goals, my partner's review, the admin and member flows on the live site, and the notes in AGENT_LOG.md.
 
 ## The model feature in production
 

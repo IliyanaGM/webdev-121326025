@@ -2,6 +2,9 @@ import bcrypt from 'bcryptjs';
 import { findUserByEmail, findUserById, createUser, findUserByGoogleId, updateUserGoogleId } from '../data/userRepository.js';
 import { InvalidEmail, WeakPassword, EmailAlreadyExists, UnverifiedEmailTaken, GoogleAuthError } from './errors.js';
 
+// Used so that an unknown e-mail costs the same bcrypt work as a wrong password (no timing difference).
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
+
 export async function authenticateUser(email, password) {
   if (!email || !password) {
     throw new Error('Wrong e-mail or password');
@@ -10,6 +13,7 @@ export async function authenticateUser(email, password) {
   const normalizedEmail = email.trim().toLowerCase();
   const user = await findUserByEmail(normalizedEmail);
   if (!user || !user.password_hash) {
+    await bcrypt.compare(password, DUMMY_HASH);
     throw new Error('Wrong e-mail or password');
   }
 

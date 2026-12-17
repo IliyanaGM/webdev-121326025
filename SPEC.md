@@ -155,6 +155,9 @@ Where the code does not match the layers
 ### Slice 12: edit a club
 - [AC-50] An administrator can edit a club's name and description (trimmed, max 500 chars, the join code stays the same) via PATCH /api/admin/clubs/:id, where on /admin each club card has an Edit button that opens the form; duplicate names get 409 ClubNameTaken, empty names or long descriptions get 422 InvalidClubInput, unknown club ids get 404 ClubNotFound, non-admins get 403 NotAdmin, and visitors get 401.
 
+### Slice 13 – session timeout
+- [AC-51] A session expires after 2 hours without any request. Every request while signed in moves the expiry 2 hours forward (rolling). The session cookie carries that expiry, and the row in the session table expires at the same time. After expiry, the next page or API call is treated as signed out (302 to /login for pages, 401 for the API).
+
 ## Traceability
 <!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
 | Criterion | Test |
@@ -209,6 +212,7 @@ Where the code does not match the layers
 | AC-48 | test/eventService.test.js (3 tests "AC-48: …"); test/api.test.js "AC-48: sign-up by a non-member answers 403 NotClubMember"; checked in the browser as a non-member before and after joining |
 | AC-49 | test/seed.test.js "AC-49: production seed (demoUsers: false) has 1 club, 4 events, and no demo users", "AC-49: development seed creates 3 clubs with descriptions, 3 demo users (admin, organizer, member), and 7 future events", and "AC-49: running development seed twice is idempotent" |
 | AC-50 | test/adminService.test.js (tests "AC-50: …"); test/api.test.js (tests "AC-50: …"); checked in the browser on /admin |
+| AC-51 | test/sessionTimeout.test.js "AC-51: the session cookie and the session row expire 2 hours after the last request, and every request renews them" |
 
 ## Spec vs result
 <!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->

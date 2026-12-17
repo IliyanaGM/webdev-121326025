@@ -410,3 +410,11 @@ Changed during review: rights are checked before the input (create: clubId forma
 - Checkpoints: Every finding checked against the code and, where possible, with curl on the local Docker copy (two organizers, a member's MCP token, twelve wrong sign-ins, response headers). Nothing run against her live site.
 - Went wrong: Gemini first used the placeholder key from her .env and failed with "API key not valid". Her .env points the database at localhost, so the first container answered 500 until I passed DATABASE_URL for the review database. Pass A gave 3 findings, 1 real; Pass B gave none and called the dates readable. Neither found the five missing protections (R2–R6).
 - Changed by hand: I used my own API key, entered only in the shell's memory in the review codespace (not in any file), and delete the codespace after the review. I wrote the verdicts, the precision and the "what no agent found" section myself, and told Ani about R1 privately.
+
+## 2026-12-17 · Session timeout (AC-51)
+- Goal: A signed-in session ends after 2 hours without any request, and every request moves that time forward (the teacher asked about session timeouts).
+- Delegated: Two Gemini sessions: AC-51 in SPEC.md with its Traceability row and test/sessionTimeout.test.js; then the fix in src/app.js only.
+- Checkpoints: npm test 211 of 212 with AC-51 red for the right reason ("Expected Expires in set-cookie"); test commit dbdde7c, CI red; fix commit b9fc24f; npm test 212 of 212, MCP check 12 of 12, services coverage 100%, src 96.82%; git diff --stat showed only src/app.js; CI #97 green.
+- Went wrong: The first SPEC diff repeated the AC-51 line. The first test counted every row in the session table (rows from other tests would break it) and sent the whole Set-Cookie header back as the Cookie header. The fix session ran on gemini-3.5-flash-lite.
+- Changed by hand: Rejected both and asked for DELETE FROM session at the start of the test and only the name=value part of the cookie. Chose 2 hours with rolling: true myself, so an active user is never signed out in the middle of work. In the same push I replaced docs/ui/admin.png with a copy where the e-mails and join codes are blurred.
+

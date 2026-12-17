@@ -47,10 +47,12 @@ export function createApp({ googleClient, pingDatabase: customPingDatabase, secu
       secret: process.env.SESSION_SECRET,
       resave: false,
       saveUninitialized: false,
+      rolling: true,
       cookie: {
         httpOnly: true,
         sameSite: 'lax',
-        secure: secureCookies
+        secure: secureCookies,
+        maxAge: 2 * 60 * 60 * 1000
       }
     })
   );
